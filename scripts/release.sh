@@ -52,8 +52,11 @@ APK=app/build/outputs/apk/release/app-release.apk
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 BUILD_TOOLS=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
 step "checking the APK"
-"$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -q "versionCode='$NEW_CODE' versionName='$VERSION'" || { echo "✗ the APK does not carry $VERSION ($NEW_CODE)" >&2; false; }
-"$BUILD_TOOLS/apksigner" verify --print-certs "$APK" 2>/dev/null | grep -q "certificate DN: CN=Poincon" || { echo "✗ the APK is not signed with the Poinçon key" >&2; false; }
+# Outputs captured before matching: with pipefail, « tool | grep -q » fails when grep stops reading early.
+badging=$("$BUILD_TOOLS/aapt2" dump badging "$APK")
+[[ "$badging" == *"versionCode='$NEW_CODE' versionName='$VERSION'"* ]] || { echo "✗ the APK does not carry $VERSION ($NEW_CODE)" >&2; false; }
+certificates=$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" 2>/dev/null)
+[[ "$certificates" == *"certificate DN: CN=Poincon"* ]] || { echo "✗ the APK is not signed with the Poinçon key" >&2; false; }
 
 mkdir -p build
 OUTPUT="build/poincon-$VERSION.apk"
