@@ -43,6 +43,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -51,6 +52,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -68,7 +70,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import xyz.martelle.poincon.R
@@ -648,12 +649,13 @@ private fun AccountForm(info: AccountInfo, onSave: (AccountInput) -> Unit) {
     var host by rememberSaveable { mutableStateOf(info.host.orEmpty()) }
     var port by rememberSaveable { mutableStateOf(info.port.toString()) }
     var username by rememberSaveable { mutableStateOf(info.username.orEmpty()) }
-    var password by remember { mutableStateOf("") }
+    // Not rememberTextFieldState: that one is saveable, and the password must stay out of saved state.
+    val password = remember { TextFieldState() }
     var showErrors by rememberSaveable { mutableStateOf(false) }
     val addressValid = MailAccount.isPlausibleAddress(address)
     val hostValid = MailAccount.isPlausibleHost(host)
     val parsedPort = MailAccount.parsePort(port)
-    val newPassword = MailAccount.normalizePassword(password)
+    val newPassword = MailAccount.normalizePassword(password.text.toString())
     val passwordValid = newPassword != null || info.hasPassword
 
     Text(stringResource(R.string.account_intro), style = MaterialTheme.typography.bodyMedium)
@@ -699,12 +701,9 @@ private fun AccountForm(info: AccountInfo, onSave: (AccountInput) -> Unit) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
-    OutlinedTextField(
-        value = password,
-        onValueChange = { password = it },
+    OutlinedSecureTextField(
+        state = password,
         label = { Text(stringResource(R.string.account_password)) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
         isError = showErrors && !passwordValid,
         supportingText = {
             when {
@@ -713,7 +712,6 @@ private fun AccountForm(info: AccountInfo, onSave: (AccountInput) -> Unit) {
                 else -> Text(stringResource(R.string.account_password_hint))
             }
         },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
     Button(

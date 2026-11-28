@@ -23,7 +23,10 @@ val keystorePassword: String? = System.getenv("POINCON_KEYSTORE_PASSWORD")
 
 android {
     namespace = "xyz.martelle.poincon"
-    compileSdk = 37
+    // API 37.2: Compose 1.13 compiles against 37.1 or later. Only the compile SDK; the app targets 36.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "xyz.martelle.poincon"
