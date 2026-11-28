@@ -9,13 +9,14 @@ import xyz.martelle.poincon.mail.FolderMissingException
 import xyz.martelle.poincon.mail.TicketMail
 import xyz.martelle.poincon.mail.TicketMailbox
 import xyz.martelle.poincon.ticket.Download
+import xyz.martelle.poincon.ticket.Ticket
 import xyz.martelle.poincon.ticket.TicketDownloader
 import xyz.martelle.poincon.ticket.TicketLink
 import xyz.martelle.poincon.ticket.TicketStore
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
+import java.io.File
 import java.time.ZoneId
 
 /** What stopped a fetch, or the first recent mail whose ticket could not be downloaded. */
@@ -27,8 +28,8 @@ sealed interface SyncProblem {
     data object Unknown : SyncProblem
 }
 
-/** [newTickets]: the PDFs saved by this fetch, by reception day. */
-class SyncReport(val newTickets: List<LocalDate>, val problem: SyncProblem?)
+/** [newTickets]: the tickets saved by this fetch, validity read. */
+class SyncReport(val newTickets: List<Ticket>, val problem: SyncProblem?)
 
 /** One fetch: new subscription mails → links → PDFs on disk. */
 class TicketSync(
@@ -56,7 +57,7 @@ class TicketSync(
             return SyncReport(emptyList(), SyncProblem.Network)
         }
 
-        val saved = mutableListOf<LocalDate>()
+        val saved = mutableListOf<File>()
         var problem: SyncProblem? = null
         for (mail in mails) {
             // The sender also mails discount offers and news: no link, nothing to fetch, ever.
@@ -68,8 +69,7 @@ class TicketSync(
             val day = mail.receivedAt.atZone(ZoneId.systemDefault()).toLocalDate()
             when (val download = downloader.download(link)) {
                 is Download.Pdf -> {
-                    store.save(mail.id, day, download.bytes)
-                    saved += day
+                    saved += store.save(mail.id, day, download.bytes)
                 }
                 // A fresh link refused may be a CDN hiccup: retried, and reported. An old one is gone for good.
                 Download.Expired -> if (mail.isOld()) {
@@ -81,7 +81,8 @@ class TicketSync(
             }
         }
         store.refresh()
-        SyncReport(saved, problem)
+        val newTickets = store.entries.value.orEmpty().filterIsInstance<Ticket>().filter { it.file in saved }
+        SyncReport(newTickets, problem)
     }
 
     private fun TicketMail.isOld() = Duration.between(receivedAt, Instant.now()) > EXPIRY_GRACE

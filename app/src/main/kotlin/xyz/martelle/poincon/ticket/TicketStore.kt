@@ -71,7 +71,7 @@ class TicketStore(context: Context) {
         expiredFile.appendText("${TicketFiles.idOf(mailId)} $receivedOn\n")
     }
 
-    /** Written to a temporary file then renamed: a half-written PDF never shows up as a ticket. */
+    /** Written to a temporary file then renamed: a half-written PDF never shows up as a ticket. Listed at the next [refresh]. */
     fun save(mailId: String, receivedOn: LocalDate, bytes: ByteArray): File {
         val target = File(dir, TicketFiles.fileName(mailId, receivedOn))
         val partial = File(dir, "${target.name}.part")

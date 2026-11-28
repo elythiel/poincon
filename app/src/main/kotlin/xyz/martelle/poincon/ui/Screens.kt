@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -325,6 +326,16 @@ fun TicketScreen(ticket: Ticket, onBack: () -> Unit) {
                         TicketCode(ticket.file, onMissing = { showPdf = true }, modifier = Modifier.fillMaxSize().padding(8.dp))
                     }
                 }
+            }
+            if (!showPdf) {
+                // Printed on the ticket: the inspector also asks for an ID.
+                Text(
+                    stringResource(R.string.ticket_id_reminder),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                )
             }
             FilledTonalButton(onClick = { showPdf = !showPdf }, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
                 Text(stringResource(if (showPdf) R.string.action_show_code else R.string.action_show_pdf))

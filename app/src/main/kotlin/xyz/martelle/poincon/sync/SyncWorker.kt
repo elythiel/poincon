@@ -25,7 +25,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             return Result.failure()
         }
         app.syncStatus.record(Instant.now(), report.problem)
-        report.newTickets.maxOrNull()?.let { TicketNotifier.notifyNew(applicationContext, it) }
+        report.newTickets.maxByOrNull { it.receivedOn }?.let { TicketNotifier.notifyNew(applicationContext, it) }
         noticeOverdue(app)
         return Result.success()
     }

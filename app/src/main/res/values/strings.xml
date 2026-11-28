@@ -61,6 +61,7 @@
     <string name="action_show_ticket">Afficher</string>
     <string name="action_show_pdf">Afficher le PDF complet</string>
     <string name="action_show_code">Afficher le code seul</string>
+    <string name="ticket_id_reminder">À présenter avec une pièce d\'identité en cours de validité.</string>
     <string name="ticket_unreadable">Ce PDF ne s\'affiche pas</string>
 
     <!-- Sync status -->
@@ -78,6 +79,7 @@
     <!-- Notifications -->
     <string name="notif_channel">Justificatifs</string>
     <string name="notif_new_ticket">Nouveau justificatif reçu</string>
+    <string name="notif_new_ticket_for">%1$s disponible</string>
     <string name="notif_new_ticket_text">Reçu le %1$s, disponible hors ligne.</string>
     <string name="notif_overdue">Pas de nouveau justificatif</string>
     <string name="notif_overdue_text">Le dernier date du %1$s. Le mail SNCF n\'est pas arrivé, ou son format a changé : vérifie dans ta boîte.</string>

@@ -1,6 +1,8 @@
 package xyz.martelle.poincon.ui
 
 import androidx.compose.runtime.Composable
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import xyz.martelle.poincon.R
 import xyz.martelle.poincon.sync.SyncProblem
@@ -37,11 +39,13 @@ fun validityDays(validity: Validity): String {
 private fun frenchDay(day: Int) = if (day == 1) "1er" else day.toString()
 
 /** « Décembre 2026 » for a monthly ticket, else « Du 3 déc. 2026 au 2 janv. 2027 ». */
-@Composable
-fun validityTitle(validity: Validity): String {
-    val month = validity.month ?: return stringResource(R.string.validity_range, SHORT_DAY.format(validity.from), SHORT_DAY.format(validity.until))
+fun validityTitle(validity: Validity, context: Context): String {
+    val month = validity.month ?: return context.getString(R.string.validity_range, SHORT_DAY.format(validity.from), SHORT_DAY.format(validity.until))
     return MONTH.format(month).replaceFirstChar { it.titlecase(Locale.FRENCH) }
 }
+
+@Composable
+fun validityTitle(validity: Validity): String = validityTitle(validity, LocalContext.current)
 
 private fun formatMoment(instant: Instant): String = MOMENT.format(instant.atZone(ZoneId.systemDefault()))
 

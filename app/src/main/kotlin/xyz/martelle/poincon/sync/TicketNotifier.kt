@@ -10,7 +10,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import xyz.martelle.poincon.R
 import xyz.martelle.poincon.ui.MainActivity
+import xyz.martelle.poincon.ticket.Ticket
 import xyz.martelle.poincon.ui.formatDay
+import xyz.martelle.poincon.ui.formatDayShort
+import xyz.martelle.poincon.ui.validityTitle
 import java.time.LocalDate
 
 object TicketNotifier {
@@ -24,11 +27,12 @@ object TicketNotifier {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    fun notifyNew(context: Context, receivedOn: LocalDate) = post(
+    /** « Décembre 2026 disponible »: the month it is for, read from the PDF, rather than the day it came. */
+    fun notifyNew(context: Context, ticket: Ticket) = post(
         context,
         NEW_TICKET_ID,
-        context.getString(R.string.notif_new_ticket),
-        context.getString(R.string.notif_new_ticket_text, formatDay(receivedOn)),
+        ticket.validity?.let { context.getString(R.string.notif_new_ticket_for, validityTitle(it, context)) } ?: context.getString(R.string.notif_new_ticket),
+        context.getString(R.string.notif_new_ticket_text, formatDayShort(ticket.receivedOn)),
     )
 
     fun notifyOverdue(context: Context, latest: LocalDate) = post(
