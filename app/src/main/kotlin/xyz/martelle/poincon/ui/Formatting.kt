@@ -16,9 +16,25 @@ import java.util.Locale
 private val DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH)
 private val SHORT_DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRENCH)
 private val MONTH = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.FRENCH)
+private val MONTH_NAME = DateTimeFormatter.ofPattern("LLLL", Locale.FRENCH)
+private val DAY_IN_MONTH = DateTimeFormatter.ofPattern("d MMMM", Locale.FRENCH)
 private val MOMENT = DateTimeFormatter.ofPattern("d MMM 'à' HH:mm", Locale.FRENCH)
 
 fun formatDay(day: LocalDate): String = DAY.format(day)
+
+/** « 25 octobre », the year left out: the list spans a few months at most. */
+fun formatDayShort(day: LocalDate): String = DAY_IN_MONTH.format(day)
+
+/** « Du 1er au 30 novembre » for a monthly ticket, else « Du 3 déc. 2026 au 2 janv. 2027 ». */
+@Composable
+fun validityDays(validity: Validity): String {
+    val month = validity.month
+        ?: return stringResource(R.string.validity_range, SHORT_DAY.format(validity.from), SHORT_DAY.format(validity.until))
+    return stringResource(R.string.validity_range, frenchDay(validity.from.dayOfMonth), frenchDay(validity.until.dayOfMonth) + " " + MONTH_NAME.format(month))
+}
+
+/** French writes the first of the month « 1er ». */
+private fun frenchDay(day: Int) = if (day == 1) "1er" else day.toString()
 
 /** « Décembre 2026 » for a monthly ticket, else « Du 3 déc. 2026 au 2 janv. 2027 ». */
 @Composable

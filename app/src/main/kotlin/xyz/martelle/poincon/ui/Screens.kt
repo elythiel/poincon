@@ -2,7 +2,16 @@
 
 package xyz.martelle.poincon.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,8 +31,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,7 +46,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -54,8 +61,10 @@ import xyz.martelle.poincon.ticket.TicketEntry
 import java.time.LocalDate
 
 /**
- * Every mail that held a ticket, newest first: the app opens on this list, not on the latest
- * ticket, since next month's ticket arrives days before the current one stops being valid.
+ * Every mail that held a ticket. The ticket to show today comes first, on a large card: the one
+ * valid today, else the next one, else the latest. Then the upcoming ones, the past ones, and the
+ * mails whose link expired. The app opens here rather than on a ticket, since next month's ticket
+ * arrives days before the current one stops being valid.
  */
 @Composable
 fun HomeScreen(
@@ -67,14 +76,24 @@ fun HomeScreen(
     onOpen: (Ticket) -> Unit,
     onAccount: () -> Unit,
 ) {
-    val latest = entries.filterIsInstance<Ticket>().firstOrNull()?.receivedOn
+    val tickets = entries.filterIsInstance<Ticket>()
+    val featured = featuredTicket(tickets, today)
+    val rest = tickets.filter { it != featured }
+    val upcoming = rest.filter { it.isUpcoming(today) }.sortedBy { it.validity?.from }
+    val past = rest.filter { !it.isUpcoming(today) }
+    val expired = entries.filterIsInstance<ExpiredTicket>()
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Column {
                         Text(stringResource(R.string.app_name))
-                        Text(statusText(status, fetching, latest), style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            statusText(status, fetching, tickets.firstOrNull()?.receivedOn),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (status.problem != null && !fetching) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 },
                 actions = {
@@ -92,19 +111,25 @@ fun HomeScreen(
             )
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            if (fetching) LinearProgressIndicator(Modifier.fillMaxWidth())
+        PullToRefreshBox(isRefreshing = fetching, onRefresh = onFetch, modifier = Modifier.padding(padding).fillMaxSize()) {
             if (entries.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(if (fetching) R.string.home_empty_syncing else R.string.home_empty))
+                Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
+                    Text(stringResource(if (fetching) R.string.home_empty_syncing else R.string.home_empty), modifier = Modifier.padding(32.dp))
                 }
             } else {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                    items(entries, key = { it.key }) { entry ->
-                        when (entry) {
-                            is Ticket -> TicketRow(entry, today, onClick = { onOpen(entry) })
-                            is ExpiredTicket -> ExpiredRow(entry)
-                        }
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (featured != null) {
+                        item(key = featured.key) { FeaturedCard(featured, today, onClick = { onOpen(featured) }) }
+                    }
+                    section(R.string.section_upcoming, upcoming) { TicketCard(it, onClick = { onOpen(it) }) }
+                    section(R.string.section_past, past) { TicketCard(it, onClick = { onOpen(it) }) }
+                    if (expired.isNotEmpty()) {
+                        item(key = "header-expired") { SectionHeader(R.string.section_expired) }
+                        item(key = "expired") { ExpiredCard(expired) }
                     }
                 }
             }
@@ -112,58 +137,148 @@ fun HomeScreen(
     }
 }
 
-@Composable
-private fun TicketRow(ticket: Ticket, today: LocalDate, onClick: () -> Unit) {
-    val validity = ticket.validity
-    val received = stringResource(R.string.home_received_on, formatDay(ticket.receivedOn))
-    ListItem(
-        headlineContent = { Text(if (validity != null) validityTitle(validity) else received) },
-        supportingContent = if (validity != null) ({ Text(received) }) else null,
-        trailingContent = when {
-            validity == null -> null
-            today in validity -> ({ Text(stringResource(R.string.validity_current), color = MaterialTheme.colorScheme.primary) })
-            today < validity.from -> ({ Text(stringResource(R.string.validity_upcoming)) })
-            else -> null
-        },
-        modifier = Modifier.clickable(onClick = onClick),
-    )
+private fun LazyListScope.section(title: Int, tickets: List<Ticket>, card: @Composable (Ticket) -> Unit) {
+    if (tickets.isEmpty()) return
+    item(key = "header-$title") { SectionHeader(title) }
+    items(tickets, key = { it.key }) { card(it) }
 }
 
 @Composable
-private fun ExpiredRow(entry: ExpiredTicket) {
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.home_received_on, formatDay(entry.receivedOn))) },
-        supportingContent = { Text(stringResource(R.string.ticket_expired_link)) },
-        modifier = Modifier.alpha(0.5f),
+private fun SectionHeader(title: Int) {
+    Text(
+        stringResource(title),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp),
     )
+}
+
+private fun featuredTicket(tickets: List<Ticket>, today: LocalDate): Ticket? =
+    tickets.firstOrNull { it.validity?.contains(today) == true }
+        ?: tickets.filter { it.isUpcoming(today) }.minByOrNull { it.validity!!.from }
+        ?: tickets.firstOrNull()
+
+private fun Ticket.isUpcoming(today: LocalDate) = validity?.from?.isAfter(today) == true
+
+@Composable
+private fun ticketTitle(ticket: Ticket): String =
+    ticket.validity?.let { validityTitle(it) } ?: stringResource(R.string.home_received_on, formatDay(ticket.receivedOn))
+
+/** The ticket to show today: a tonal card, the month large, one tap to the barcode. */
+@Composable
+private fun FeaturedCard(ticket: Ticket, today: LocalDate, onClick: () -> Unit) {
+    val validity = ticket.validity
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(24.dp)) {
+            val label = when {
+                validity != null && today in validity -> R.string.validity_current
+                ticket.isUpcoming(today) -> R.string.validity_upcoming
+                else -> R.string.validity_latest
+            }
+            Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(8.dp))
+            Text(ticketTitle(ticket), style = MaterialTheme.typography.displaySmall)
+            if (validity != null) {
+                Text(validityDays(validity), style = MaterialTheme.typography.bodyLarge)
+            }
+            Spacer(Modifier.height(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.home_received_on, formatDayShort(ticket.receivedOn)),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(onClick = onClick) { Text(stringResource(R.string.action_show_ticket)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TicketCard(ticket: Ticket, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(ticketTitle(ticket), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.home_received_on, formatDayShort(ticket.receivedOn)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** The mails whose link expired, grouped on one quiet card: they say which months are missing. */
+@Composable
+private fun ExpiredCard(expired: List<ExpiredTicket>) {
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            expired.forEach { entry ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.home_received_on, formatDay(entry.receivedOn)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(stringResource(R.string.ticket_expired_link), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
 }
 
 /**
- * One ticket, barcode first: what the inspector scans. The whole PDF is one tap away, and shown
- * directly when no barcode is found.
+ * One ticket, barcode first: what the inspector scans, on a white card so it reads in the dark
+ * theme too. The whole PDF is one tap away, and shown directly when no barcode is found.
  */
 @Composable
 fun TicketScreen(ticket: Ticket, onBack: () -> Unit) {
     var showPdf by rememberSaveable(ticket.key) { mutableStateOf(false) }
     val validity = ticket.validity
+    KeepScreenBright()
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(if (validity != null) validityTitle(validity) else stringResource(R.string.home_received_on, formatDay(ticket.receivedOn)))
+                    Column {
+                        Text(ticketTitle(ticket))
+                        if (validity != null) {
+                            Text(validityDays(validity), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 },
                 navigationIcon = { BackButton(onBack) },
             )
         },
     ) { padding ->
-        KeepScreenBright()
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            if (showPdf) {
-                TicketPages(ticket.file, Modifier.weight(1f).fillMaxWidth())
-            } else {
-                TicketCode(ticket.file, onMissing = { showPdf = true }, modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp))
+        Column(Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.White, contentColor = Color.Black),
+                shape = MaterialTheme.shapes.extraLarge,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
+                if (showPdf) {
+                    TicketPages(ticket.file, Modifier.fillMaxSize())
+                } else {
+                    TicketCode(ticket.file, onMissing = { showPdf = true }, modifier = Modifier.fillMaxSize().padding(8.dp))
+                }
             }
-            TextButton(onClick = { showPdf = !showPdf }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+            FilledTonalButton(onClick = { showPdf = !showPdf }, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
                 Text(stringResource(if (showPdf) R.string.action_show_code else R.string.action_show_pdf))
             }
         }
@@ -197,8 +312,17 @@ fun AccountScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (savedAddress != null && !editing) {
-                Text(stringResource(R.string.account_connected, savedAddress), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.account_connected_detail), style = MaterialTheme.typography.bodyMedium)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.account_connected_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(savedAddress, style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.account_connected_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 OutlinedButton(onClick = { editing = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.account_edit))
                 }

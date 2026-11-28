@@ -7,7 +7,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
-/** The system's wallpaper colors, light or dark as the phone is set. */
+/** Material You: the colors come from the phone's wallpaper, light or dark as the system is set. */
 @Composable
 fun PoinconTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current

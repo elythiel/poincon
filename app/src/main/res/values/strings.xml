@@ -10,7 +10,7 @@
     <string name="account_create_password">Ouvrir l\'espace client</string>
     <string name="account_save">Enregistrer et relever</string>
     <string name="account_forget">Oublier ce compte</string>
-    <string name="account_connected">Connecté avec %1$s</string>
+    <string name="account_connected_label">Connecté</string>
     <string name="account_connected_detail">Les mails sont relevés toutes les 6 heures, en lecture seule.</string>
     <string name="account_edit">Changer l\'adresse ou le mot de passe</string>
     <string name="account_forget_title">Oublier ce compte ?</string>
@@ -31,7 +31,12 @@
     <string name="validity_range">Du %1$s au %2$s</string>
     <string name="validity_current">En cours</string>
     <string name="validity_upcoming">À venir</string>
+    <string name="validity_latest">Dernier reçu</string>
     <string name="ticket_expired_link">Lien expiré</string>
+    <string name="section_upcoming">À venir</string>
+    <string name="section_past">Passés</string>
+    <string name="section_expired">Liens expirés</string>
+    <string name="action_show_ticket">Afficher</string>
     <string name="action_show_pdf">Afficher le PDF complet</string>
     <string name="action_show_code">Afficher le code seul</string>
     <string name="ticket_unreadable">Ce PDF ne s\'affiche pas</string>
