@@ -2,6 +2,15 @@
 
 package xyz.martelle.poincon.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.platform.LocalContext
+import xyz.martelle.poincon.update.ApkRefusal
+import xyz.martelle.poincon.update.Release
+import xyz.martelle.poincon.update.UpdateProblem
+import xyz.martelle.poincon.update.UpdateState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -346,7 +355,14 @@ fun TicketScreen(ticket: Ticket, onBack: () -> Unit) {
 
 /** What can be set: the mailbox (opens its own screen) and the accent color, picked in place. */
 @Composable
-fun SettingsScreen(account: AccountInfo, accentSeed: Int?, onAccount: () -> Unit, onPickAccent: (Int?) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(
+    account: AccountInfo,
+    accentSeed: Int?,
+    updates: UpdatesUi,
+    onAccount: () -> Unit,
+    onPickAccent: (Int?) -> Unit,
+    onBack: () -> Unit,
+) {
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.settings_title)) }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
@@ -379,8 +395,92 @@ fun SettingsScreen(account: AccountInfo, accentSeed: Int?, onAccount: () -> Unit
             ) {
                 AccentPicker(accentSeed, onPickAccent, Modifier.padding(12.dp))
             }
+            SectionHeader(R.string.updates_title)
+            UpdatesCard(updates)
         }
     }
+}
+
+/** What the settings show of the self-update, and what they can ask of it. */
+class UpdatesUi(
+    val enabled: Boolean,
+    val installed: String,
+    val state: UpdateState,
+    val onCheck: () -> Unit,
+    val onInstall: (Release) -> Unit,
+)
+
+/**
+ * The installed version, the last check's outcome, and the one action that makes sense next.
+ * Installing first needs Android's « install unknown apps » permission for Poinçon: without it,
+ * the button opens that setting instead.
+ */
+@Composable
+private fun UpdatesCard(updates: UpdatesUi) {
+    val context = LocalContext.current
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.updates_installed, updates.installed), style = MaterialTheme.typography.titleMedium)
+            if (!updates.enabled) {
+                Text(stringResource(R.string.updates_debug), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                return@Column
+            }
+            val state = updates.state
+            updateStatus(state)?.let { (text, isError) ->
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            when (state) {
+                UpdateState.Checking, UpdateState.Downloading, UpdateState.Installing -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                is UpdateState.Available -> Button(
+                    onClick = {
+                        if (context.packageManager.canRequestPackageInstalls()) {
+                            updates.onInstall(state.release)
+                        } else {
+                            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        stringResource(
+                            if (context.packageManager.canRequestPackageInstalls()) R.string.updates_install else R.string.updates_allow_install,
+                            state.release.version.toString(),
+                        ),
+                    )
+                }
+                else -> OutlinedButton(onClick = updates.onCheck, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.updates_check))
+                }
+            }
+        }
+    }
+}
+
+/** The status line under the version, and whether it reports a problem. */
+@Composable
+private fun updateStatus(state: UpdateState): Pair<String, Boolean>? = when (state) {
+    UpdateState.Idle -> null
+    UpdateState.Checking -> stringResource(R.string.updates_checking) to false
+    UpdateState.UpToDate -> stringResource(R.string.updates_up_to_date) to false
+    is UpdateState.Available -> stringResource(R.string.updates_available, state.release.version.toString()) to false
+    UpdateState.Downloading -> stringResource(R.string.updates_downloading) to false
+    UpdateState.Installing -> stringResource(R.string.updates_installing) to false
+    is UpdateState.Failed -> when (val problem = state.problem) {
+        UpdateProblem.Network -> stringResource(R.string.updates_error_network)
+        UpdateProblem.InstallAborted -> stringResource(R.string.updates_error_aborted)
+        is UpdateProblem.InstallFailed -> stringResource(R.string.updates_error_install, problem.message.orEmpty())
+        is UpdateProblem.Refused -> stringResource(
+            when (problem.refusal) {
+                ApkRefusal.NotAnApk -> R.string.updates_refused_not_apk
+                ApkRefusal.OtherApp -> R.string.updates_refused_other_app
+                ApkRefusal.NotNewer -> R.string.updates_refused_not_newer
+                ApkRefusal.OtherKey -> R.string.updates_refused_other_key
+            },
+        )
+    } to true
 }
 
 /** The form's output: a null [password] keeps the stored one, a null [username] logs in with the address. */

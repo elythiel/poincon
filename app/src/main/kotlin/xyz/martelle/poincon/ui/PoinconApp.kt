@@ -78,7 +78,7 @@ private fun parentOf(screen: Screen): Screen = when (screen) {
  * [requestedTicket]: a ticket a notification asked to open, by file name; [onRequestHandled] once done.
  */
 @Composable
-fun PoinconApp(requestedTicket: String? = null, onRequestHandled: () -> Unit = {}) {
+fun PoinconApp(requestedTicket: String? = null, requestedSettings: Boolean = false, onRequestHandled: () -> Unit = {}) {
     val context = LocalContext.current
     val app = context.poincon
     val scope = rememberCoroutineScope()
@@ -94,6 +94,7 @@ fun PoinconApp(requestedTicket: String? = null, onRequestHandled: () -> Unit = {
     // Once per launch: straight to the barcode of the ticket valid today, the one an inspector asks for.
     var launchHandled by rememberSaveable { mutableStateOf(false) }
     val accentSeed by app.accent.seed.collectAsStateWithLifecycle(initialValue = null)
+    val updateState by app.updates.state.collectAsStateWithLifecycle()
 
     val save: (AccountInput) -> Unit = { input ->
         scope.launch {
@@ -107,8 +108,14 @@ fun PoinconApp(requestedTicket: String? = null, onRequestHandled: () -> Unit = {
         AccountState.Loading -> Box(Modifier.fillMaxSize())
         is AccountState.Incomplete -> AccountScreen(info = current.info, onSave = save, onForget = {}, onBack = null)
         is AccountState.Set -> {
-            LaunchedEffect(loadedEntries, requestedTicket) {
+            LaunchedEffect(loadedEntries, requestedTicket, requestedSettings) {
                 val loaded = loadedEntries ?: return@LaunchedEffect
+                if (requestedSettings) {
+                    screen = Screen.Settings
+                    launchHandled = true
+                    onRequestHandled()
+                    return@LaunchedEffect
+                }
                 // A notification's ticket wins over today's, at launch or with the app already open.
                 if (requestedTicket != null) {
                     if (loaded.any { it is Ticket && it.file.name == requestedTicket }) screen = Screen.Viewer(requestedTicket, fromHistory = false)
@@ -152,6 +159,13 @@ fun PoinconApp(requestedTicket: String? = null, onRequestHandled: () -> Unit = {
                 Screen.Settings -> SettingsScreen(
                     account = current.info,
                     accentSeed = accentSeed,
+                    updates = UpdatesUi(
+                        enabled = app.updates.enabled,
+                        installed = app.updates.installedVersion?.toString().orEmpty(),
+                        state = updateState,
+                        onCheck = { scope.launch { app.updates.check() } },
+                        onInstall = app.updates::install,
+                    ),
                     onAccount = { screen = Screen.Account },
                     onPickAccent = { seed -> scope.launch { app.accent.set(seed) } },
                     onBack = { screen = Screen.Home },

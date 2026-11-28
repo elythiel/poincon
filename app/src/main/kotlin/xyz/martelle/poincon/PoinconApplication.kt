@@ -15,6 +15,8 @@ import xyz.martelle.poincon.sync.TicketNotifier
 import xyz.martelle.poincon.sync.TicketSync
 import xyz.martelle.poincon.ticket.TicketDownloader
 import xyz.martelle.poincon.ticket.TicketStore
+import xyz.martelle.poincon.update.UpdateManager
+import xyz.martelle.poincon.update.UpdateWorker
 
 class PoinconApplication : Application() {
 
@@ -22,6 +24,7 @@ class PoinconApplication : Application() {
     val tickets: TicketStore by lazy { TicketStore(this) }
     val syncStatus: SyncStatusStore by lazy { SyncStatusStore(this) }
     val accent: AccentStore by lazy { AccentStore(this) }
+    val updates: UpdateManager by lazy { UpdateManager(this, appScope) }
     val mailbox: TicketMailbox by lazy { TicketMailbox() }
     val ticketSync: TicketSync by lazy { TicketSync(accounts, mailbox, TicketDownloader(), tickets) }
 
@@ -33,6 +36,7 @@ class PoinconApplication : Application() {
         appScope.launch { tickets.refresh() }
         TicketNotifier.createChannel(this)
         SyncScheduler.schedulePeriodic(this)
+        UpdateWorker.schedule(this)
     }
 }
 

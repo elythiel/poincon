@@ -5,6 +5,24 @@
     <!-- Account -->
     <string name="account_title">Boîte mail</string>
     <string name="settings_title">Réglages</string>
+    <string name="updates_title">Mises à jour</string>
+    <string name="updates_installed">Version %1$s</string>
+    <string name="updates_debug">Version debug : les mises à jour ne concernent que la version release.</string>
+    <string name="updates_check">Rechercher une mise à jour</string>
+    <string name="updates_checking">Recherche en cours…</string>
+    <string name="updates_up_to_date">C\'est la dernière version.</string>
+    <string name="updates_available">La version %1$s est disponible.</string>
+    <string name="updates_install">Installer la %1$s</string>
+    <string name="updates_allow_install">Autoriser l\'installation de la %1$s</string>
+    <string name="updates_downloading">Téléchargement…</string>
+    <string name="updates_installing">Installation…</string>
+    <string name="updates_error_network">Impossible de joindre GitHub.</string>
+    <string name="updates_error_aborted">Installation annulée.</string>
+    <string name="updates_error_install">L\'installation a échoué : %1$s</string>
+    <string name="updates_refused_not_apk">Le fichier téléchargé n\'est pas une application.</string>
+    <string name="updates_refused_other_app">Le fichier téléchargé n\'est pas Poinçon.</string>
+    <string name="updates_refused_not_newer">Le fichier téléchargé n\'est pas plus récent que la version installée.</string>
+    <string name="updates_refused_other_key">Refusé : le fichier n\'est pas signé avec la clé de Poinçon.</string>
     <string name="folder_title">Dossier</string>
     <string name="folder_all">Tous les dossiers</string>
     <string name="folder_choose">Choisir</string>
@@ -81,6 +99,8 @@
     <string name="notif_new_ticket">Nouveau justificatif reçu</string>
     <string name="notif_new_ticket_for">%1$s disponible</string>
     <string name="notif_new_ticket_text">Reçu le %1$s, disponible hors ligne.</string>
+    <string name="notif_update">Poinçon %1$s disponible</string>
+    <string name="notif_update_text">Touche pour l\'installer depuis les réglages.</string>
     <string name="notif_overdue">Pas de nouveau justificatif</string>
     <string name="notif_overdue_text">Le dernier date du %1$s. Le mail SNCF n\'est pas arrivé, ou son format a changé : vérifie dans ta boîte.</string>
 </resources>

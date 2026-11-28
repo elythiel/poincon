@@ -32,6 +32,8 @@ android {
         targetSdk = 36
         versionCode = 2
         versionName = "1.0.0"
+        // The public repository whose GitHub releases carry the signed APKs the app updates itself from.
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"elythiel/poincon\"")
     }
 
     signingConfigs {
@@ -61,6 +63,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -91,4 +94,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // Android's org.json is a stub in local unit tests: use the real library there.
+    testImplementation(libs.org.json)
 }

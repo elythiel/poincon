@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import xyz.martelle.poincon.R
 import xyz.martelle.poincon.ui.MainActivity
 import xyz.martelle.poincon.ticket.Ticket
+import xyz.martelle.poincon.update.Version
 import xyz.martelle.poincon.ui.formatDay
 import xyz.martelle.poincon.ui.formatDayShort
 import xyz.martelle.poincon.ui.validityTitle
@@ -20,6 +21,7 @@ object TicketNotifier {
     private const val CHANNEL = "new-ticket"
     private const val NEW_TICKET_ID = 1
     private const val OVERDUE_ID = 2
+    private const val UPDATE_ID = 3
 
     fun createChannel(context: Context) {
         val channel = NotificationChannel(CHANNEL, context.getString(R.string.notif_channel), NotificationManager.IMPORTANCE_DEFAULT)
@@ -43,13 +45,23 @@ object TicketNotifier {
         context.getString(R.string.notif_overdue_text, formatDay(latest)),
     )
 
+    /** Tapped, opens the settings, where the update installs. */
+    fun notifyUpdate(context: Context, version: Version) = post(
+        context,
+        UPDATE_ID,
+        null,
+        context.getString(R.string.notif_update, version.toString()),
+        context.getString(R.string.notif_update_text),
+        openSettings = true,
+    )
+
     /** Tapped, opens [ticketFile]'s barcode, or the list. Silently skipped when notifications are refused: the home screen says the same. */
-    private fun post(context: Context, id: Int, ticketFile: String?, title: String, text: String) {
+    private fun post(context: Context, id: Int, ticketFile: String?, title: String, text: String, openSettings: Boolean = false) {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val open = PendingIntent.getActivity(
             context,
             id,
-            MainActivity.intent(context, ticketFile),
+            MainActivity.intent(context, ticketFile, openSettings),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(context, CHANNEL)

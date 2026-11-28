@@ -38,7 +38,12 @@ Release builds are signed with the key described in `keystore.properties` (ignor
 The release build is minified by R8 (`app/proguard-rules.pro` keeps what Angus Mail loads by name). Keep a copy of the keystore and its password off the Mac: Android refuses an update signed with another key, and the only way out is uninstalling, which wipes the account and the tickets.
 
 1. In `app/build.gradle.kts`, bump `versionCode` and set `versionName`. Commit, tag `vx.y.z`, push.
-2. `./gradlew assembleRelease` and install `app/build/outputs/apk/release/app-release.apk`.
+2. `./gradlew assembleRelease`, then `cp app/build/outputs/apk/release/app-release.apk build/poincon-x.y.z.apk`.
+3. On GitHub, draft a release from the `vx.y.z` tag and attach `build/poincon-x.y.z.apk`.
+
+## Updates
+
+The app updates itself from this repository's releases: once a day (and from the settings) it reads the latest release, compares its tag with the installed version, and offers the attached APK. Before handing it to Android's installer, it checks that the APK is Poinçon, newer, and signed with the same key. The first update asks to allow Poinçon to install apps; Android then confirms each install.
 
 ## License
 

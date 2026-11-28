@@ -10,6 +10,7 @@ angusMail = "2.0.5"
 zxing = "3.5.3"
 materialColorUtilities = "5.0.1"
 junit = "4.13.2"
+orgJson = "20260814"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
@@ -23,6 +24,7 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 angus-mail = { module = "org.eclipse.angus:angus-mail", version.ref = "angusMail" }
 junit = { module = "junit:junit", version.ref = "junit" }
+org-json = { module = "org.json:json", version.ref = "orgJson" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 # Kotlin port of Google's material-color-utilities (MaterialKolor): only depends on kotlin-stdlib.
 material-color-utilities = { module = "com.materialkolor:material-color-utilities", version.ref = "materialColorUtilities" }
