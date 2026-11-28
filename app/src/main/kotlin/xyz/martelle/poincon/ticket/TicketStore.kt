@@ -39,10 +39,10 @@ class TicketStore(context: Context) {
     private val expiredFile = File(filesDir, "expired-mails.txt")
     private val noTicketFile = File(filesDir, "no-ticket-mails.txt")
 
-    private val _entries = MutableStateFlow<List<TicketEntry>>(emptyList())
+    private val _entries = MutableStateFlow<List<TicketEntry>?>(null)
 
-    /** Newest first; empty until the first [refresh]. */
-    val entries: StateFlow<List<TicketEntry>> = _entries.asStateFlow()
+    /** Newest first; null until the first [refresh] has read the folder. */
+    val entries: StateFlow<List<TicketEntry>?> = _entries.asStateFlow()
 
     /** Reads the folder again, and the validity of any PDF not read yet. */
     suspend fun refresh() {

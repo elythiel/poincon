@@ -83,10 +83,13 @@ fun PoinconApp() {
     val account by remember {
         app.accounts.info.map { info -> if (info.isComplete) AccountState.Set(info) else AccountState.Incomplete(info) }
     }.collectAsStateWithLifecycle(AccountState.Loading)
-    val entries by app.tickets.entries.collectAsStateWithLifecycle()
+    val loadedEntries by app.tickets.entries.collectAsStateWithLifecycle()
+    val entries = loadedEntries.orEmpty()
     val status by app.syncStatus.status.collectAsStateWithLifecycle(SyncStatus.Never)
     val fetching by remember { SyncScheduler.isFetching(context) }.collectAsStateWithLifecycle(false)
     var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Home) }
+    // Once per launch: straight to the barcode of the ticket valid today, the one an inspector asks for.
+    var launchHandled by rememberSaveable { mutableStateOf(false) }
     val accentSeed by app.accent.seed.collectAsStateWithLifecycle(initialValue = null)
 
     val save: (AccountInput) -> Unit = { input ->
@@ -101,6 +104,14 @@ fun PoinconApp() {
         AccountState.Loading -> Box(Modifier.fillMaxSize())
         is AccountState.Incomplete -> AccountScreen(info = current.info, onSave = save, onForget = {}, onBack = null)
         is AccountState.Set -> {
+            LaunchedEffect(loadedEntries) {
+                val loaded = loadedEntries ?: return@LaunchedEffect
+                if (launchHandled) return@LaunchedEffect
+                launchHandled = true
+                val today = LocalDate.now()
+                val current = loaded.filterIsInstance<Ticket>().firstOrNull { it.validity?.contains(today) == true }
+                if (current != null && screen == Screen.Home) screen = Screen.Viewer(current.file.name, fromHistory = false)
+            }
             val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
             LaunchedEffect(Unit) {
                 if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

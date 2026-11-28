@@ -32,7 +32,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
     /** Once per latest ticket: the notice waits for the next ticket before it can come back. */
     private suspend fun noticeOverdue(app: PoinconApplication) {
-        val latest = app.tickets.entries.value.filterIsInstance<Ticket>().firstOrNull()?.receivedOn ?: return
+        val latest = app.tickets.entries.value.orEmpty().filterIsInstance<Ticket>().firstOrNull()?.receivedOn ?: return
         if (!isOverdue(latest, LocalDate.now())) return
         if (app.syncStatus.staleNoticeFor.first() == latest) return
         TicketNotifier.notifyOverdue(applicationContext, latest)
