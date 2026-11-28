@@ -36,6 +36,7 @@ private sealed interface AccountState {
 
 private sealed interface Screen {
     data object Home : Screen
+    data object Settings : Screen
     data object Account : Screen
     data class Viewer(val fileName: String) : Screen
 }
@@ -44,12 +45,14 @@ private val ScreenSaver = Saver<Screen, String>(
     save = { screen ->
         when (screen) {
             Screen.Home -> "home"
+            Screen.Settings -> "settings"
             Screen.Account -> "account"
             is Screen.Viewer -> "viewer:${screen.fileName}"
         }
     },
     restore = { saved ->
         when {
+            saved == "settings" -> Screen.Settings
             saved == "account" -> Screen.Account
             saved.startsWith("viewer:") -> Screen.Viewer(saved.removePrefix("viewer:"))
             else -> Screen.Home
@@ -71,7 +74,6 @@ fun PoinconApp() {
     val status by app.syncStatus.status.collectAsStateWithLifecycle(SyncStatus.Never)
     val fetching by remember { SyncScheduler.isFetching(context) }.collectAsStateWithLifecycle(false)
     var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Home) }
-    var choosingAccent by rememberSaveable { mutableStateOf(false) }
     val accentSeed by app.accent.seed.collectAsStateWithLifecycle(initialValue = null)
 
     val save: (MailAccount) -> Unit = { mail ->
@@ -93,7 +95,7 @@ fun PoinconApp() {
                 }
             }
             BackHandler(enabled = screen != Screen.Home) {
-                screen = Screen.Home
+                screen = if (screen == Screen.Account) Screen.Settings else Screen.Home
             }
 
             when (val shown = screen) {
@@ -104,8 +106,14 @@ fun PoinconApp() {
                     fetching = fetching,
                     onFetch = { SyncScheduler.fetchNow(context) },
                     onOpen = { screen = Screen.Viewer(it.file.name) },
+                    onSettings = { screen = Screen.Settings },
+                )
+                Screen.Settings -> SettingsScreen(
+                    address = current.address,
+                    accentSeed = accentSeed,
                     onAccount = { screen = Screen.Account },
-                    onAccent = { choosingAccent = true },
+                    onPickAccent = { seed -> scope.launch { app.accent.set(seed) } },
+                    onBack = { screen = Screen.Home },
                 )
                 is Screen.Viewer -> {
                     val ticket = entries.filterIsInstance<Ticket>().firstOrNull { it.file.name == shown.fileName }
@@ -125,17 +133,9 @@ fun PoinconApp() {
                             screen = Screen.Home
                         }
                     },
-                    onBack = { screen = Screen.Home },
+                    onBack = { screen = Screen.Settings },
                 )
             }
         }
-    }
-
-    if (choosingAccent) {
-        AccentDialog(
-            current = accentSeed,
-            onPick = { seed -> scope.launch { app.accent.set(seed) } },
-            onDismiss = { choosingAccent = false },
-        )
     }
 }

@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -46,30 +44,23 @@ private val PRESET_NAMES = mapOf(
 )
 
 /**
- * The accent, applied as soon as a swatch is tapped so the app behind shows the result.
- * Each swatch shows the color the scheme actually uses as primary, not the raw seed.
+ * The accent, applied as soon as a swatch is tapped. Each swatch shows the color the scheme
+ * actually uses as primary, not the raw seed.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AccentDialog(current: Int?, onPick: (Int?) -> Unit, onDismiss: () -> Unit) {
+fun AccentPicker(current: Int?, onPick: (Int?) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
     val systemPrimary = (if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.accent_title)) },
-        text = {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Swatch(systemPrimary, stringResource(R.string.accent_system), selected = current == null) { onPick(null) }
-                AccentPreset.entries.forEach { preset ->
-                    Swatch(seededColorScheme(preset.seed, dark).primary, stringResource(PRESET_NAMES.getValue(preset)), selected = current == preset.seed) {
-                        onPick(preset.seed)
-                    }
-                }
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Swatch(systemPrimary, stringResource(R.string.accent_system), selected = current == null) { onPick(null) }
+        AccentPreset.entries.forEach { preset ->
+            Swatch(seededColorScheme(preset.seed, dark).primary, stringResource(PRESET_NAMES.getValue(preset)), selected = current == preset.seed) {
+                onPick(preset.seed)
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) } },
-    )
+        }
+    }
 }
 
 @Composable

@@ -26,8 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,8 +72,7 @@ fun HomeScreen(
     today: LocalDate,
     onFetch: () -> Unit,
     onOpen: (Ticket) -> Unit,
-    onAccount: () -> Unit,
-    onAccent: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val tickets = entries.filterIsInstance<Ticket>()
     val featured = featuredTicket(tickets, today)
@@ -101,13 +98,8 @@ fun HomeScreen(
                     IconButton(onClick = onFetch, enabled = !fetching) {
                         Icon(painterResource(R.drawable.ic_refresh), stringResource(R.string.action_refresh))
                     }
-                    var menuOpen by remember { mutableStateOf(false) }
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(painterResource(R.drawable.ic_more), stringResource(R.string.action_more))
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.action_account)) }, onClick = { menuOpen = false; onAccount() })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.action_accent)) }, onClick = { menuOpen = false; onAccent() })
+                    IconButton(onClick = onSettings) {
+                        Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.action_settings))
                     }
                 },
             )
@@ -146,7 +138,7 @@ private fun LazyListScope.section(title: Int, tickets: List<Ticket>, card: @Comp
 }
 
 @Composable
-private fun SectionHeader(title: Int) {
+internal fun SectionHeader(title: Int) {
     Text(
         stringResource(title),
         style = MaterialTheme.typography.titleSmall,
@@ -282,6 +274,45 @@ fun TicketScreen(ticket: Ticket, onBack: () -> Unit) {
             }
             FilledTonalButton(onClick = { showPdf = !showPdf }, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
                 Text(stringResource(if (showPdf) R.string.action_show_code else R.string.action_show_pdf))
+            }
+        }
+    }
+}
+
+/** What can be set: the mailbox (opens its own screen) and the accent color, picked in place. */
+@Composable
+fun SettingsScreen(address: String, accentSeed: Int?, onAccount: () -> Unit, onPickAccent: (Int?) -> Unit, onBack: () -> Unit) {
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.settings_title)) }, navigationIcon = { BackButton(onBack) }) },
+    ) { padding ->
+        Column(
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SectionHeader(R.string.account_title)
+            Card(
+                onClick = onAccount,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(address, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.account_connected_detail),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            SectionHeader(R.string.accent_title)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AccentPicker(accentSeed, onPickAccent, Modifier.padding(12.dp))
             }
         }
     }
