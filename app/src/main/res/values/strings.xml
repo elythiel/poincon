@@ -52,6 +52,11 @@
     <string name="section_upcoming">À venir</string>
     <string name="section_past">Passés</string>
     <string name="section_expired">Liens expirés</string>
+    <string name="history_title">Titres passés</string>
+    <plurals name="history_link">
+        <item quantity="one">%d titre passé</item>
+        <item quantity="other">%d titres passés</item>
+    </plurals>
     <string name="action_show_ticket">Afficher</string>
     <string name="action_show_pdf">Afficher le PDF complet</string>
     <string name="action_show_code">Afficher le code seul</string>

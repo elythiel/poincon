@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -60,10 +61,10 @@ import xyz.martelle.poincon.ticket.TicketEntry
 import java.time.LocalDate
 
 /**
- * Every mail that held a ticket. The ticket to show today comes first, on a large card: the one
- * valid today, else the next one, else the latest. Then the upcoming ones, the past ones, and the
- * mails whose link expired. The app opens here rather than on a ticket, since next month's ticket
- * arrives days before the current one stops being valid.
+ * The tickets that still matter. The ticket to show today comes first, on a large card: the one
+ * valid today, else the next one, else the latest. Then the upcoming ones; the past ones and the
+ * mails whose link expired are one tap away, on their own screen. The app opens here rather than
+ * on a ticket, since next month's ticket arrives days before the current one stops being valid.
  */
 @Composable
 fun HomeScreen(
@@ -74,13 +75,13 @@ fun HomeScreen(
     onFetch: () -> Unit,
     onOpen: (Ticket) -> Unit,
     onSettings: () -> Unit,
+    onHistory: () -> Unit,
 ) {
     val tickets = entries.filterIsInstance<Ticket>()
     val featured = featuredTicket(tickets, today)
     val rest = tickets.filter { it != featured }
     val upcoming = rest.filter { it.isUpcoming(today) }.sortedBy { it.validity?.from }
-    val past = rest.filter { !it.isUpcoming(today) }
-    val expired = entries.filterIsInstance<ExpiredTicket>()
+    val pastCount = rest.count { !it.isUpcoming(today) } + entries.count { it is ExpiredTicket }
 
     Scaffold(
         topBar = {
@@ -121,10 +122,8 @@ fun HomeScreen(
                         item(key = featured.key) { FeaturedCard(featured, today, onClick = { onOpen(featured) }) }
                     }
                     section(R.string.section_upcoming, upcoming) { TicketCard(it, onClick = { onOpen(it) }) }
-                    section(R.string.section_past, past) { TicketCard(it, onClick = { onOpen(it) }) }
-                    if (expired.isNotEmpty()) {
-                        item(key = "header-expired") { SectionHeader(R.string.section_expired) }
-                        item(key = "expired") { ExpiredCard(expired) }
+                    if (pastCount > 0) {
+                        item(key = "history") { HistoryLink(pastCount, onHistory, Modifier.padding(top = 16.dp)) }
                     }
                 }
             }
@@ -214,6 +213,46 @@ private fun TicketCard(ticket: Ticket, onClick: () -> Unit) {
                 )
             }
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** The way to the past tickets, quiet: they rarely matter at an inspection. */
+@Composable
+private fun HistoryLink(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_history), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                pluralStringResource(R.plurals.history_link, count, count),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+            )
+            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** The tickets whose month is over, newest first, then the mails whose link expired. */
+@Composable
+fun HistoryScreen(entries: List<TicketEntry>, today: LocalDate, onOpen: (Ticket) -> Unit, onBack: () -> Unit) {
+    val tickets = entries.filterIsInstance<Ticket>()
+    val featured = featuredTicket(tickets, today)
+    val past = tickets.filter { it != featured && !it.isUpcoming(today) }
+    val expired = entries.filterIsInstance<ExpiredTicket>()
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.history_title)) }, navigationIcon = { BackButton(onBack) }) },
+    ) { padding ->
+        LazyColumn(
+            Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            section(R.string.section_past, past) { TicketCard(it, onClick = { onOpen(it) }) }
+            if (expired.isNotEmpty()) {
+                item(key = "header-expired") { SectionHeader(R.string.section_expired) }
+                item(key = "expired") { ExpiredCard(expired) }
+            }
         }
     }
 }

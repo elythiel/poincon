@@ -37,29 +37,41 @@ private sealed interface AccountState {
 
 private sealed interface Screen {
     data object Home : Screen
+    data object History : Screen
     data object Settings : Screen
     data object Account : Screen
-    data class Viewer(val fileName: String) : Screen
+    /** [fromHistory]: back returns to the history rather than home. */
+    data class Viewer(val fileName: String, val fromHistory: Boolean) : Screen
 }
 
 private val ScreenSaver = Saver<Screen, String>(
     save = { screen ->
         when (screen) {
             Screen.Home -> "home"
+            Screen.History -> "history"
             Screen.Settings -> "settings"
             Screen.Account -> "account"
-            is Screen.Viewer -> "viewer:${screen.fileName}"
+            is Screen.Viewer -> (if (screen.fromHistory) "history-viewer:" else "viewer:") + screen.fileName
         }
     },
     restore = { saved ->
         when {
+            saved == "history" -> Screen.History
             saved == "settings" -> Screen.Settings
             saved == "account" -> Screen.Account
-            saved.startsWith("viewer:") -> Screen.Viewer(saved.removePrefix("viewer:"))
+            saved.startsWith("viewer:") -> Screen.Viewer(saved.removePrefix("viewer:"), fromHistory = false)
+            saved.startsWith("history-viewer:") -> Screen.Viewer(saved.removePrefix("history-viewer:"), fromHistory = true)
             else -> Screen.Home
         }
     },
 )
+
+/** Where back leads from [screen]. */
+private fun parentOf(screen: Screen): Screen = when (screen) {
+    Screen.Home, Screen.History, Screen.Settings -> Screen.Home
+    Screen.Account -> Screen.Settings
+    is Screen.Viewer -> if (screen.fromHistory) Screen.History else Screen.Home
+}
 
 /** Wires the stores to the screens. The account screen comes first until one is saved. */
 @Composable
@@ -96,7 +108,7 @@ fun PoinconApp() {
                 }
             }
             BackHandler(enabled = screen != Screen.Home) {
-                screen = if (screen == Screen.Account) Screen.Settings else Screen.Home
+                screen = parentOf(screen)
             }
 
             when (val shown = screen) {
@@ -106,8 +118,15 @@ fun PoinconApp() {
                     status = status,
                     fetching = fetching,
                     onFetch = { SyncScheduler.fetchNow(context) },
-                    onOpen = { screen = Screen.Viewer(it.file.name) },
+                    onOpen = { screen = Screen.Viewer(it.file.name, fromHistory = false) },
                     onSettings = { screen = Screen.Settings },
+                    onHistory = { screen = Screen.History },
+                )
+                Screen.History -> HistoryScreen(
+                    entries = entries,
+                    today = LocalDate.now(),
+                    onOpen = { screen = Screen.Viewer(it.file.name, fromHistory = true) },
+                    onBack = { screen = Screen.Home },
                 )
                 Screen.Settings -> SettingsScreen(
                     account = current.info,
@@ -119,9 +138,9 @@ fun PoinconApp() {
                 is Screen.Viewer -> {
                     val ticket = entries.filterIsInstance<Ticket>().firstOrNull { it.file.name == shown.fileName }
                     if (ticket != null) {
-                        TicketScreen(ticket, onBack = { screen = Screen.Home })
+                        TicketScreen(ticket, onBack = { screen = parentOf(shown) })
                     } else {
-                        LaunchedEffect(shown) { screen = Screen.Home }
+                        LaunchedEffect(shown) { screen = parentOf(shown) }
                     }
                 }
                 Screen.Account -> AccountScreen(
