@@ -45,6 +45,11 @@ android {
     }
 
     buildTypes {
+        // Installed beside the release (its own data, its own name): testing never touches the real tickets.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             signingConfig = signingConfigs.getByName("release")
             // R8: drops unused code and resources (the debug APK carries all of Compose and Angus Mail).

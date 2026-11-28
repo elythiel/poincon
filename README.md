@@ -29,6 +29,8 @@ Fetches the monthly TER subscription ticket (PDF) from the mailbox and keeps it 
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
+The debug build installs as `xyz.martelle.poincon.debug`, named « Poinçon debug »: beside the release, with its own account and tickets.
+
 ## Release
 
 Release builds are signed with the key described in `keystore.properties` (ignored by git: `storeFile`, `keyAlias`), whose password is read from the `POINCON_KEYSTORE_PASSWORD` env var or the macOS Keychain item `poincon-keystore`.
