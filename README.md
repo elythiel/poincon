@@ -33,13 +33,23 @@ The debug build installs as `xyz.martelle.poincon.debug`, named « Poinçon debu
 
 ## Release
 
-Release builds are signed with the key described in `keystore.properties` (ignored by git: `storeFile`, `keyAlias`), whose password is read from the `POINCON_KEYSTORE_PASSWORD` env var or the macOS Keychain item `poincon-keystore`.
+Release builds are signed with the key described in `keystore.properties` (ignored by git: `storeFile`, `keyAlias`), whose password is read from the `POINCON_KEYSTORE_PASSWORD` env var or the macOS Keychain item `poincon-keystore`. They are minified by R8 (`app/proguard-rules.pro` keeps what Angus Mail loads by name). Keep a copy of the keystore and its password off the Mac: Android refuses an update signed with another key, and the only way out is uninstalling, which wipes the account and the tickets.
 
-The release build is minified by R8 (`app/proguard-rules.pro` keeps what Angus Mail loads by name). Keep a copy of the keystore and its password off the Mac: Android refuses an update signed with another key, and the only way out is uninstalling, which wipes the account and the tickets.
+`scripts/release.sh` prepares a release from a clean `main` that is not behind GitHub:
 
-1. In `app/build.gradle.kts`, bump `versionCode` and set `versionName`. Commit, tag `vx.y.z`, push.
-2. `./gradlew assembleRelease`, then `cp app/build/outputs/apk/release/app-release.apk build/poincon-x.y.z.apk`.
-3. On GitHub, draft a release from the `vx.y.z` tag and attach `build/poincon-x.y.z.apk`.
+```bash
+scripts/release.sh --dry-run 1.0.2   # builds and checks everything, commits nothing, puts the version back
+scripts/release.sh 1.0.2
+```
+
+It bumps `versionCode`, sets `versionName`, runs the unit tests, builds the signed APK, checks its version and signing key, copies it to `build/poincon-1.0.2.apk`, then commits `chore: 🔖 release 1.0.2` and tags `v1.0.2` (signed). If a step fails, the version is put back.
+
+Then publish it:
+
+1. `git push && git push origin v1.0.2`
+2. On GitHub, create a release from the `v1.0.2` tag (the script prints the link), and attach `build/poincon-1.0.2.apk`. Don't mark it as a pre-release: the app only sees the latest full release.
+
+Installed apps pick it up within a day, or at once from Settings → Updates.
 
 ## Updates
 
