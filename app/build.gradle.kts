@@ -33,8 +33,8 @@ android {
         // PdfRenderer.Page.getTextContents (the ticket's validity dates) is API 35.
         minSdk = 35
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.1"
+        versionCode = 4
+        versionName = "1.0.2"
         // The public repository whose GitHub releases carry the signed APKs the app updates itself from.
         buildConfigField("String", "UPDATE_REPOSITORY", "\"elythiel/poincon\"")
     }
