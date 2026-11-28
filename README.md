@@ -38,7 +38,7 @@ Release builds are signed with the key described in `keystore.properties` (ignor
 `scripts/release.sh` prepares a release from a clean `main` that is not behind GitHub:
 
 ```bash
-scripts/release.sh --dry-run 1.0.2   # builds and checks everything, commits nothing, puts the version back
+scripts/release.sh --dry-run 1.0.2   # builds and checks everything, then puts the version back and keeps nothing
 scripts/release.sh 1.0.2
 ```
 

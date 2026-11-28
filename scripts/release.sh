@@ -63,7 +63,8 @@ step "APK ready: $OUTPUT"
 if $DRY_RUN; then
     trap - ERR
     restore
-    echo "✓ dry run done: version put back to $CURRENT_NAME, nothing committed or tagged"
+    rm "$OUTPUT"
+    echo "✓ dry run done: version put back to $CURRENT_NAME, nothing committed, tagged or kept"
     exit 0
 fi
 
