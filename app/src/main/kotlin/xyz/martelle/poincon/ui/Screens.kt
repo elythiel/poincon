@@ -70,6 +70,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import xyz.martelle.poincon.R
@@ -432,6 +433,16 @@ private fun UpdatesCard(updates: UpdatesUi) {
             val state = updates.state
             updateStatus(state)?.let { (text, isError) ->
                 Text(text, style = MaterialTheme.typography.bodyMedium, color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // What the new version brings, as written on its GitHub release.
+            if (state is UpdateState.Available && state.release.notes.isNotBlank()) {
+                Text(
+                    state.release.notes,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 14,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
             }
             when (state) {
                 UpdateState.Checking, UpdateState.Downloading, UpdateState.Installing -> LinearProgressIndicator(Modifier.fillMaxWidth())
