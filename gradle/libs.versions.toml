@@ -8,6 +8,7 @@ datastore = "1.2.1"
 work = "2.12.0"
 angusMail = "2.0.5"
 zxing = "3.5.3"
+materialColorUtilities = "5.0.1"
 junit = "4.13.2"
 
 [libraries]
@@ -23,6 +24,8 @@ androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref
 angus-mail = { module = "org.eclipse.angus:angus-mail", version.ref = "angusMail" }
 junit = { module = "junit:junit", version.ref = "junit" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+# Kotlin port of Google's material-color-utilities (MaterialKolor): only depends on kotlin-stdlib.
+material-color-utilities = { module = "com.materialkolor:material-color-utilities", version.ref = "materialColorUtilities" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 
 [plugins]

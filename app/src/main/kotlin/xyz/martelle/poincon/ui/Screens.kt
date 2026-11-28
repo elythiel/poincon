@@ -75,6 +75,7 @@ fun HomeScreen(
     onFetch: () -> Unit,
     onOpen: (Ticket) -> Unit,
     onAccount: () -> Unit,
+    onAccent: () -> Unit,
 ) {
     val tickets = entries.filterIsInstance<Ticket>()
     val featured = featuredTicket(tickets, today)
@@ -106,6 +107,7 @@ fun HomeScreen(
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.action_account)) }, onClick = { menuOpen = false; onAccount() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_accent)) }, onClick = { menuOpen = false; onAccent() })
                     }
                 },
             )

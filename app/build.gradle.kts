@@ -78,6 +78,7 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.angus.mail)
     implementation(libs.zxing.core)
+    implementation(libs.material.color.utilities)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)

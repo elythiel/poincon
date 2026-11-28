@@ -71,6 +71,8 @@ fun PoinconApp() {
     val status by app.syncStatus.status.collectAsStateWithLifecycle(SyncStatus.Never)
     val fetching by remember { SyncScheduler.isFetching(context) }.collectAsStateWithLifecycle(false)
     var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Home) }
+    var choosingAccent by rememberSaveable { mutableStateOf(false) }
+    val accentSeed by app.accent.seed.collectAsStateWithLifecycle(initialValue = null)
 
     val save: (MailAccount) -> Unit = { mail ->
         scope.launch {
@@ -103,6 +105,7 @@ fun PoinconApp() {
                     onFetch = { SyncScheduler.fetchNow(context) },
                     onOpen = { screen = Screen.Viewer(it.file.name) },
                     onAccount = { screen = Screen.Account },
+                    onAccent = { choosingAccent = true },
                 )
                 is Screen.Viewer -> {
                     val ticket = entries.filterIsInstance<Ticket>().firstOrNull { it.file.name == shown.fileName }
@@ -126,5 +129,13 @@ fun PoinconApp() {
                 )
             }
         }
+    }
+
+    if (choosingAccent) {
+        AccentDialog(
+            current = accentSeed,
+            onPick = { seed -> scope.launch { app.accent.set(seed) } },
+            onDismiss = { choosingAccent = false },
+        )
     }
 }

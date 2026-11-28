@@ -8,6 +8,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import xyz.martelle.poincon.account.AccountStore
 import xyz.martelle.poincon.mail.TicketMailbox
+import xyz.martelle.poincon.settings.AccentStore
 import xyz.martelle.poincon.sync.SyncScheduler
 import xyz.martelle.poincon.sync.SyncStatusStore
 import xyz.martelle.poincon.sync.TicketNotifier
@@ -20,6 +21,7 @@ class PoinconApplication : Application() {
     val accounts: AccountStore by lazy { AccountStore(this) }
     val tickets: TicketStore by lazy { TicketStore(this) }
     val syncStatus: SyncStatusStore by lazy { SyncStatusStore(this) }
+    val accent: AccentStore by lazy { AccentStore(this) }
     val ticketSync: TicketSync by lazy { TicketSync(accounts, TicketMailbox(), TicketDownloader(), tickets) }
 
     /** Work that must outlive any screen. Lives as long as the process. */

@@ -26,6 +26,16 @@
     <string name="home_empty_syncing">Relève en cours…</string>
     <string name="action_refresh">Relever maintenant</string>
     <string name="action_account">Boîte mail</string>
+    <string name="action_accent">Couleur</string>
+    <string name="action_done">OK</string>
+    <string name="accent_title">Couleur d\'accent</string>
+    <string name="accent_system">Système</string>
+    <string name="accent_ter_teal">Sarcelle TER</string>
+    <string name="accent_blue">Bleu</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_raspberry">Framboise</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_green">Vert</string>
     <string name="action_more">Plus d\'options</string>
     <string name="action_back">Retour</string>
     <string name="validity_range">Du %1$s au %2$s</string>
