@@ -6,7 +6,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import xyz.martelle.poincon.R
 import xyz.martelle.poincon.ui.MainActivity
@@ -31,6 +30,7 @@ object TicketNotifier {
     fun notifyNew(context: Context, ticket: Ticket) = post(
         context,
         NEW_TICKET_ID,
+        ticket.file.name,
         ticket.validity?.let { context.getString(R.string.notif_new_ticket_for, validityTitle(it, context)) } ?: context.getString(R.string.notif_new_ticket),
         context.getString(R.string.notif_new_ticket_text, formatDayShort(ticket.receivedOn)),
     )
@@ -38,17 +38,18 @@ object TicketNotifier {
     fun notifyOverdue(context: Context, latest: LocalDate) = post(
         context,
         OVERDUE_ID,
+        null,
         context.getString(R.string.notif_overdue),
         context.getString(R.string.notif_overdue_text, formatDay(latest)),
     )
 
-    /** Silently skipped when notifications are refused: the home screen says the same. */
-    private fun post(context: Context, id: Int, title: String, text: String) {
+    /** Tapped, opens [ticketFile]'s barcode, or the list. Silently skipped when notifications are refused: the home screen says the same. */
+    private fun post(context: Context, id: Int, ticketFile: String?, title: String, text: String) {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val open = PendingIntent.getActivity(
             context,
-            0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            id,
+            MainActivity.intent(context, ticketFile),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(context, CHANNEL)

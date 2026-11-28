@@ -73,9 +73,12 @@ private fun parentOf(screen: Screen): Screen = when (screen) {
     is Screen.Viewer -> if (screen.fromHistory) Screen.History else Screen.Home
 }
 
-/** Wires the stores to the screens. The account screen comes first until one is saved. */
+/**
+ * Wires the stores to the screens. The account screen comes first until one is saved.
+ * [requestedTicket]: a ticket a notification asked to open, by file name; [onRequestHandled] once done.
+ */
 @Composable
-fun PoinconApp() {
+fun PoinconApp(requestedTicket: String? = null, onRequestHandled: () -> Unit = {}) {
     val context = LocalContext.current
     val app = context.poincon
     val scope = rememberCoroutineScope()
@@ -104,8 +107,15 @@ fun PoinconApp() {
         AccountState.Loading -> Box(Modifier.fillMaxSize())
         is AccountState.Incomplete -> AccountScreen(info = current.info, onSave = save, onForget = {}, onBack = null)
         is AccountState.Set -> {
-            LaunchedEffect(loadedEntries) {
+            LaunchedEffect(loadedEntries, requestedTicket) {
                 val loaded = loadedEntries ?: return@LaunchedEffect
+                // A notification's ticket wins over today's, at launch or with the app already open.
+                if (requestedTicket != null) {
+                    if (loaded.any { it is Ticket && it.file.name == requestedTicket }) screen = Screen.Viewer(requestedTicket, fromHistory = false)
+                    launchHandled = true
+                    onRequestHandled()
+                    return@LaunchedEffect
+                }
                 if (launchHandled) return@LaunchedEffect
                 launchHandled = true
                 val today = LocalDate.now()
