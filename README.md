@@ -1,0 +1,37 @@
+# Poinçon
+
+Fetches the monthly TER subscription ticket (PDF) from the mailbox and keeps it on the phone, readable offline for ticket inspections.
+
+## How it works
+
+- Every 6 hours (WorkManager), or on demand, the app signs in to `mail.example.com` over IMAP with a password dedicated to the app.
+- It opens every folder but sent mail, drafts and trash **read-only** (`EXAMINE`) and searches mails from `no-reply@abonnement-regional.sncf` (and `noreply@`, the sender until mid-2026) on the server.
+- In each new mail it finds the « Télécharger mon titre » link. Only HTTPS links to `genetix.eto.prod.cdn.vsct.fr` are accepted, without following redirects, and only if the download is a PDF.
+- The PDF is stored in app-private storage and rendered in-app at full brightness.
+
+## Security
+
+- The password is encrypted with an Android Keystore AES-GCM key. It is never logged, never in saved UI state.
+- No backup, no device transfer (`allowBackup=false`, data extraction rules exclude everything).
+- The phone is the only place anything runs: no server, no inbound endpoint.
+- Revoke the app's password at the mail provider if the phone is lost.
+
+## Requirements
+
+- Android 15+ (developed on a Xiaomi Mix Flip, HyperOS 3)
+- A mailbox reachable over IMAP with TLS that receives the SNCF mails (directly, or through a forwarding rule)
+- To build: Android Studio with JDK 17 or later, Android SDK platform 37
+
+## Build
+
+```bash
+./gradlew assembleDebug
+adb install app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Release
+
+Release builds are signed with the key described in `keystore.properties` (ignored by git: `storeFile`, `keyAlias`), whose password is read from the `POINCON_KEYSTORE_PASSWORD` env var or the macOS Keychain item `poincon-keystore`.
+
+1. In `app/build.gradle.kts`, bump `versionCode` and set `versionName`. Commit, tag `vx.y.z`, push.
+2. `./gradlew assembleRelease` and install `app/build/outputs/apk/release/app-release.apk`.

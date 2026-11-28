@@ -1,0 +1,84 @@
+import java.util.Properties
+
+// AGP 9 ships built-in Kotlin support: no kotlin-android plugin needed.
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.compose.compiler)
+}
+
+// Release signing: keystore path and alias live in keystore.properties, kept out of git.
+// Without it, debug builds still work; only release builds fail.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use(::load)
+}
+
+// The keystore password never sits in a file: the POINCON_KEYSTORE_PASSWORD env var
+// (for CI), else the macOS Keychain item stored under the "poincon-keystore" service.
+val keystorePassword: String? = System.getenv("POINCON_KEYSTORE_PASSWORD")
+    ?: providers.exec {
+        commandLine("security", "find-generic-password", "-s", "poincon-keystore", "-w")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().ifEmpty { null }
+
+android {
+    namespace = "xyz.martelle.poincon"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "xyz.martelle.poincon"
+        // PdfRenderer.Page.getTextContents (the ticket's validity dates) is API 35.
+        minSdk = 35
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = keystoreProperties.getProperty("storeFile")?.let(rootProject::file)
+            // keytool's PKCS12 keystores use one password for the store and the key.
+            storePassword = keystorePassword
+            keyAlias = keystoreProperties.getProperty("keyAlias")
+            keyPassword = keystorePassword
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            // Angus Mail's jars each ship these legal files; the javamail.* provider files must stay.
+            excludes += setOf("META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/LICENSE.txt", "META-INF/NOTICE.txt")
+        }
+    }
+}
+
+dependencies {
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.angus.mail)
+    implementation(libs.zxing.core)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+
+    testImplementation(libs.junit)
+}

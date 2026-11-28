@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Poinçon</string>
+
+    <!-- Account -->
+    <string name="account_title">Boîte mail</string>
+    <string name="account_intro">Poinçon lit, en lecture seule, les mails d\'abonnement-regional.sncf. Il lui faut un mot de passe dédié à l\'app. Il reste chiffré sur ce téléphone.</string>
+    <string name="account_address">Adresse e-mail</string>
+    <string name="account_password">Mot de passe</string>
+    <string name="account_create_password">Ouvrir l\'espace client</string>
+    <string name="account_save">Enregistrer et relever</string>
+    <string name="account_forget">Oublier ce compte</string>
+    <string name="account_invalid_address">Adresse invalide</string>
+    <string name="account_invalid_password">Mot de passe manquant</string>
+
+    <!-- Home -->
+    <string name="home_received_on">Reçu le %1$s</string>
+    <string name="home_empty">Aucun justificatif pour l\'instant.</string>
+    <string name="home_empty_syncing">Relève en cours…</string>
+    <string name="action_refresh">Relever maintenant</string>
+    <string name="action_account">Compte</string>
+    <string name="action_back">Retour</string>
+    <string name="validity_range">Du %1$s au %2$s</string>
+    <string name="validity_current">En cours</string>
+    <string name="validity_upcoming">À venir</string>
+    <string name="ticket_expired_link">Lien expiré</string>
+    <string name="action_show_pdf">Afficher le PDF complet</string>
+    <string name="action_show_code">Afficher le code seul</string>
+    <string name="ticket_unreadable">Ce PDF ne s\'affiche pas</string>
+
+    <!-- Sync status -->
+    <string name="status_never">Jamais relevé</string>
+    <string name="status_syncing">Relève en cours…</string>
+    <string name="status_ok">Relevé le %1$s</string>
+    <string name="status_error">Échec le %1$s : %2$s</string>
+    <string name="status_overdue">aucun nouveau justificatif depuis plus de 35 jours</string>
+    <string name="error_auth">Le serveur refuse l\'adresse ou le mot de passe</string>
+    <string name="error_network">Pas de connexion à la boîte mail</string>
+    <string name="error_download">Téléchargement impossible (%1$s)</string>
+    <string name="error_unknown">Erreur inattendue</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel">Justificatifs</string>
+    <string name="notif_new_ticket">Nouveau justificatif reçu</string>
+    <string name="notif_new_ticket_text">Reçu le %1$s, disponible hors ligne.</string>
+    <string name="notif_overdue">Pas de nouveau justificatif</string>
+    <string name="notif_overdue_text">Le dernier date du %1$s. Le mail SNCF n\'est pas arrivé, ou son format a changé : vérifie dans ta boîte.</string>
+</resources>

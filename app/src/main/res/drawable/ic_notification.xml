@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon's punched ticket, cropped to its own bounds. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <group
+        android:translateX="-26"
+        android:translateY="-26">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M34,38 h40 a4,4 0 0 1 4,4 v7 a5,5 0 0 0 0,10 v7 a4,4 0 0 1 -4,4 h-40 a4,4 0 0 1 -4,-4 v-7 a5,5 0 0 0 0,-10 v-7 a4,4 0 0 1 4,-4 z M62,54 m-5,0 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z" />
+    </group>
+</vector>
