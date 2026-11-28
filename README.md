@@ -33,5 +33,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 Release builds are signed with the key described in `keystore.properties` (ignored by git: `storeFile`, `keyAlias`), whose password is read from the `POINCON_KEYSTORE_PASSWORD` env var or the macOS Keychain item `poincon-keystore`.
 
+The release build is minified by R8 (`app/proguard-rules.pro` keeps what Angus Mail loads by name). Keep a copy of the keystore and its password off the Mac: Android refuses an update signed with another key, and the only way out is uninstalling, which wipes the account and the tickets.
+
 1. In `app/build.gradle.kts`, bump `versionCode` and set `versionName`. Commit, tag `vx.y.z`, push.
 2. `./gradlew assembleRelease` and install `app/build/outputs/apk/release/app-release.apk`.
