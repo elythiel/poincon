@@ -14,7 +14,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -78,8 +81,12 @@ fun HomeScreen(
                     IconButton(onClick = onFetch, enabled = !fetching) {
                         Icon(painterResource(R.drawable.ic_refresh), stringResource(R.string.action_refresh))
                     }
-                    IconButton(onClick = onAccount) {
-                        Icon(painterResource(R.drawable.ic_account), stringResource(R.string.action_account))
+                    var menuOpen by remember { mutableStateOf(false) }
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(painterResource(R.drawable.ic_more), stringResource(R.string.action_more))
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_account)) }, onClick = { menuOpen = false; onAccount() })
                     }
                 },
             )
@@ -164,22 +171,18 @@ fun TicketScreen(ticket: Ticket, onBack: () -> Unit) {
 }
 
 /**
- * The mail address and its password. The password field starts empty, even for a saved account,
- * and is never put in saved instance state.
+ * The mailbox. With an account saved, a summary first: the form only opens to change it, so
+ * looking at the account never feels like being signed out. Forgetting it asks first.
  */
 @Composable
 fun AccountScreen(
-    initialAddress: String,
+    savedAddress: String?,
     onSave: (MailAccount) -> Unit,
-    onForget: (() -> Unit)?,
+    onForget: () -> Unit,
     onBack: (() -> Unit)?,
 ) {
-    var address by rememberSaveable { mutableStateOf(initialAddress) }
-    var password by remember { mutableStateOf("") }
-    var showErrors by rememberSaveable { mutableStateOf(false) }
-    val addressValid = MailAccount.isPlausibleAddress(address)
-    val normalizedPassword = MailAccount.normalizePassword(password)
-    val uriHandler = LocalUriHandler.current
+    var editing by rememberSaveable { mutableStateOf(savedAddress == null) }
+    var confirmForget by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -193,49 +196,84 @@ fun AccountScreen(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.account_intro), style = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(
-                value = address,
-                onValueChange = { address = it },
-                label = { Text(stringResource(R.string.account_address)) },
-                singleLine = true,
-                isError = showErrors && !addressValid,
-                supportingText = { if (showErrors && !addressValid) Text(stringResource(R.string.account_invalid_address)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text(stringResource(R.string.account_password)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                isError = showErrors && normalizedPassword == null,
-                supportingText = { if (showErrors && normalizedPassword == null) Text(stringResource(R.string.account_invalid_password)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            TextButton(onClick = { uriHandler.openUri(PROVIDER_URL) }) {
-                Text(stringResource(R.string.account_create_password))
-            }
-            Button(
-                onClick = {
-                    if (addressValid && normalizedPassword != null) {
-                        onSave(MailAccount(address.trim(), normalizedPassword))
-                    } else {
-                        showErrors = true
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.account_save))
-            }
-            if (onForget != null) {
-                OutlinedButton(onClick = onForget, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.account_forget))
+            if (savedAddress != null && !editing) {
+                Text(stringResource(R.string.account_connected, savedAddress), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.account_connected_detail), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = { editing = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.account_edit))
                 }
+                TextButton(onClick = { confirmForget = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.account_forget), color = MaterialTheme.colorScheme.error)
+                }
+            } else {
+                AccountForm(initialAddress = savedAddress.orEmpty(), onSave = onSave)
             }
         }
+    }
+
+    if (confirmForget) {
+        AlertDialog(
+            onDismissRequest = { confirmForget = false },
+            title = { Text(stringResource(R.string.account_forget_title)) },
+            text = { Text(stringResource(R.string.account_forget_text)) },
+            confirmButton = {
+                TextButton(onClick = { confirmForget = false; onForget() }) {
+                    Text(stringResource(R.string.account_forget_confirm), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmForget = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+}
+
+/** The address and password. The password field starts empty and is never put in saved state. */
+@Composable
+private fun AccountForm(initialAddress: String, onSave: (MailAccount) -> Unit) {
+    var address by rememberSaveable { mutableStateOf(initialAddress) }
+    var password by remember { mutableStateOf("") }
+    var showErrors by rememberSaveable { mutableStateOf(false) }
+    val addressValid = MailAccount.isPlausibleAddress(address)
+    val normalizedPassword = MailAccount.normalizePassword(password)
+    val uriHandler = LocalUriHandler.current
+
+    Text(stringResource(R.string.account_intro), style = MaterialTheme.typography.bodyMedium)
+    OutlinedTextField(
+        value = address,
+        onValueChange = { address = it },
+        label = { Text(stringResource(R.string.account_address)) },
+        singleLine = true,
+        isError = showErrors && !addressValid,
+        supportingText = { if (showErrors && !addressValid) Text(stringResource(R.string.account_invalid_address)) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        value = password,
+        onValueChange = { password = it },
+        label = { Text(stringResource(R.string.account_password)) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        isError = showErrors && normalizedPassword == null,
+        supportingText = { if (showErrors && normalizedPassword == null) Text(stringResource(R.string.account_invalid_password)) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    TextButton(onClick = { uriHandler.openUri(PROVIDER_URL) }) {
+        Text(stringResource(R.string.account_create_password))
+    }
+    Button(
+        onClick = {
+            if (addressValid && normalizedPassword != null) {
+                onSave(MailAccount(address.trim(), normalizedPassword))
+            } else {
+                showErrors = true
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.account_save))
     }
 }
 

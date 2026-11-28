@@ -82,7 +82,7 @@ fun PoinconApp() {
 
     when (val current = account) {
         AccountState.Loading -> Box(Modifier.fillMaxSize())
-        AccountState.Missing -> AccountScreen(initialAddress = "", onSave = save, onForget = null, onBack = null)
+        AccountState.Missing -> AccountScreen(savedAddress = null, onSave = save, onForget = {}, onBack = null)
         is AccountState.Set -> {
             val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
             LaunchedEffect(Unit) {
@@ -113,7 +113,7 @@ fun PoinconApp() {
                     }
                 }
                 Screen.Account -> AccountScreen(
-                    initialAddress = current.address,
+                    savedAddress = current.address,
                     onSave = save,
                     onForget = {
                         scope.launch {
