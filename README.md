@@ -7,7 +7,7 @@ Fetches the monthly TER subscription ticket (PDF) from the mailbox and keeps it 
 - Every 6 hours (WorkManager), or on demand, the app signs in to the mailbox that receives the SNCF mails, over IMAP with TLS (server, port, login and password set in the app; a password dedicated to the app is best, when the provider offers app or device passwords).
 - It opens the « All Mail » folder when the server has one (`\All`, as Gmail), else every folder but sent mail, drafts and trash, **read-only** (`EXAMINE`), and searches mails from `no-reply@abonnement-regional.sncf` (and `noreply@`, the sender until mid-2026) on the server.
 - In each new mail it finds the « Télécharger mon titre » link. Only HTTPS links to `genetix.eto.prod.cdn.vsct.fr` are accepted, without following redirects, and only if the download is a PDF.
-- The PDF is stored in app-private storage and rendered in-app at full brightness.
+- The PDF is stored in app-private storage and rendered in-app at full brightness. Tickets are cleaned up 12 months after their last valid day.
 
 ## Security
 

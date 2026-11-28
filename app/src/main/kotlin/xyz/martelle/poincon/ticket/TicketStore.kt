@@ -29,8 +29,10 @@ data class ExpiredTicket(override val receivedOn: LocalDate, val mailHash: Strin
 /**
  * Tickets as PDF files in app-private storage, one per mail: `<date>_<mail id hash>.pdf`, with the
  * validity read once into `<name>.validity`. A mail is done when its PDF exists, when its link has
- * long expired (`expired-mails.txt`, kept with its date to be listed), or when it holds no ticket
- * link at all: discount offers and other news from the same sender (`no-ticket-mails.txt`).
+ * long expired (`expired-mails.txt`, kept with its date to be listed), when it holds no ticket
+ * link at all: discount offers and other news from the same sender (`no-ticket-mails.txt`), or
+ * when its ticket was cleaned up after [Retention] (`purged-mails.txt`): the mail is still in the
+ * mailbox, and must not come back at the next fetch.
  */
 class TicketStore(context: Context) {
 
@@ -38,22 +40,27 @@ class TicketStore(context: Context) {
     private val dir = File(filesDir, "tickets").apply { mkdirs() }
     private val expiredFile = File(filesDir, "expired-mails.txt")
     private val noTicketFile = File(filesDir, "no-ticket-mails.txt")
+    private val purgedFile = File(filesDir, "purged-mails.txt")
 
     private val _entries = MutableStateFlow<List<TicketEntry>?>(null)
 
     /** Newest first; null until the first [refresh] has read the folder. */
     val entries: StateFlow<List<TicketEntry>?> = _entries.asStateFlow()
 
-    /** Reads the folder again, and the validity of any PDF not read yet. */
-    suspend fun refresh() {
-        _entries.value = withContext(Dispatchers.IO) { scan() }
+    /** Cleans up what is past [Retention], then reads the folder again and any validity not read yet. */
+    suspend fun refresh(today: LocalDate = LocalDate.now()) {
+        _entries.value = withContext(Dispatchers.IO) {
+            purge(today)
+            scan()
+        }
     }
 
     fun isDone(mailId: String): Boolean {
         val id = TicketFiles.idOf(mailId)
         return dir.list().orEmpty().any { TicketFiles.parse(it)?.second == id } ||
             expiredFile.lines().any { it.substringBefore(' ') == id } ||
-            id in noTicketFile.lines()
+            id in noTicketFile.lines() ||
+            id in purgedFile.lines()
     }
 
     fun markNoTicket(mailId: String) {
@@ -71,6 +78,25 @@ class TicketStore(context: Context) {
         partial.writeBytes(bytes)
         check(partial.renameTo(target)) { "rename failed" }
         return target
+    }
+
+    /** Each mail is marked purged before its files go: an interrupted cleanup never lets it come back. */
+    private fun purge(today: LocalDate) {
+        dir.listFiles().orEmpty().forEach { pdf ->
+            val (day, hash) = TicketFiles.parse(pdf.name) ?: return@forEach
+            if (!Retention.isOver(validityOf(pdf)?.until ?: day, today)) return@forEach
+            purgedFile.appendText(hash + "\n")
+            File(pdf.path + ".validity").delete()
+            File(pdf.path + ".code").delete()
+            pdf.delete()
+        }
+        val (old, kept) = expiredFile.lines().partition { line ->
+            val day = line.substringAfter(' ', "").let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            day != null && Retention.isOver(day, today)
+        }
+        if (old.isEmpty()) return
+        purgedFile.appendText(old.joinToString("") { it.substringBefore(' ') + "\n" })
+        expiredFile.writeText(kept.joinToString("") { it + "\n" })
     }
 
     private fun scan(): List<TicketEntry> {
@@ -95,6 +121,14 @@ class TicketStore(context: Context) {
     }
 
     private fun File.lines(): List<String> = if (exists()) readLines().filter { it.isNotBlank() } else emptyList()
+}
+
+/** Tickets are kept 12 months after their last valid day, then cleaned up. */
+object Retention {
+    const val MONTHS = 12L
+
+    /** [lastDay]: the validity's end, or the reception day when the PDF had no validity line. */
+    fun isOver(lastDay: LocalDate, today: LocalDate): Boolean = lastDay < today.minusMonths(MONTHS)
 }
 
 internal object TicketFiles {
