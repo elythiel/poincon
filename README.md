@@ -39,3 +39,7 @@ The release build is minified by R8 (`app/proguard-rules.pro` keeps what Angus M
 
 1. In `app/build.gradle.kts`, bump `versionCode` and set `versionName`. Commit, tag `vx.y.z`, push.
 2. `./gradlew assembleRelease` and install `app/build/outputs/apk/release/app-release.apk`.
+
+## License
+
+[MIT](LICENSE). Poinçon is an independent project, not affiliated with SNCF.
