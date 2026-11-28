@@ -48,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -84,7 +83,7 @@ fun HomeScreen(
     val featured = featuredTicket(tickets, today)
     val rest = tickets.filter { it != featured }
     val upcoming = rest.filter { it.isUpcoming(today) }.sortedBy { it.validity?.from }
-    val pastCount = rest.count { !it.isUpcoming(today) } + entries.count { it is ExpiredTicket }
+    val hasHistory = rest.any { !it.isUpcoming(today) } || entries.any { it is ExpiredTicket }
 
     Scaffold(
         topBar = {
@@ -125,8 +124,8 @@ fun HomeScreen(
                         item(key = featured.key) { FeaturedCard(featured, today, onClick = { onOpen(featured) }) }
                     }
                     section(R.string.section_upcoming, upcoming) { TicketCard(it, onClick = { onOpen(it) }) }
-                    if (pastCount > 0) {
-                        item(key = "history") { HistoryLink(pastCount, onHistory, Modifier.padding(top = 16.dp)) }
+                    if (hasHistory) {
+                        item(key = "history") { HistoryLink(onHistory, Modifier.padding(top = 16.dp)) }
                     }
                 }
             }
@@ -222,12 +221,12 @@ private fun TicketCard(ticket: Ticket, onClick: () -> Unit) {
 
 /** The way to the past tickets, quiet: they rarely matter at an inspection. */
 @Composable
-private fun HistoryLink(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun HistoryLink(onClick: () -> Unit, modifier: Modifier = Modifier) {
     OutlinedCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_history), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                pluralStringResource(R.plurals.history_link, count, count),
+                stringResource(R.string.history_title),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
             )
