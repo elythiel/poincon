@@ -21,7 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import xyz.martelle.poincon.account.MailAccount
+import xyz.martelle.poincon.account.AccountInfo
 import xyz.martelle.poincon.poincon
 import xyz.martelle.poincon.sync.SyncScheduler
 import xyz.martelle.poincon.sync.SyncStatus
@@ -30,8 +30,9 @@ import java.time.LocalDate
 
 private sealed interface AccountState {
     data object Loading : AccountState
-    data object Missing : AccountState
-    data class Set(val address: String) : AccountState
+    /** No account, or one saved before the server became a setting: the form, prefilled. */
+    data class Incomplete(val info: AccountInfo) : AccountState
+    data class Set(val info: AccountInfo) : AccountState
 }
 
 private sealed interface Screen {
@@ -68,7 +69,7 @@ fun PoinconApp() {
     val scope = rememberCoroutineScope()
 
     val account by remember {
-        app.accounts.address.map { address -> if (address == null) AccountState.Missing else AccountState.Set(address) }
+        app.accounts.info.map { info -> if (info.isComplete) AccountState.Set(info) else AccountState.Incomplete(info) }
     }.collectAsStateWithLifecycle(AccountState.Loading)
     val entries by app.tickets.entries.collectAsStateWithLifecycle()
     val status by app.syncStatus.status.collectAsStateWithLifecycle(SyncStatus.Never)
@@ -76,9 +77,9 @@ fun PoinconApp() {
     var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Home) }
     val accentSeed by app.accent.seed.collectAsStateWithLifecycle(initialValue = null)
 
-    val save: (MailAccount) -> Unit = { mail ->
+    val save: (AccountInput) -> Unit = { input ->
         scope.launch {
-            app.accounts.save(mail)
+            app.accounts.save(input.address, input.host, input.port, input.username, input.password)
             SyncScheduler.fetchNow(context)
             screen = Screen.Home
         }
@@ -86,7 +87,7 @@ fun PoinconApp() {
 
     when (val current = account) {
         AccountState.Loading -> Box(Modifier.fillMaxSize())
-        AccountState.Missing -> AccountScreen(savedAddress = null, onSave = save, onForget = {}, onBack = null)
+        is AccountState.Incomplete -> AccountScreen(info = current.info, onSave = save, onForget = {}, onBack = null)
         is AccountState.Set -> {
             val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
             LaunchedEffect(Unit) {
@@ -109,7 +110,7 @@ fun PoinconApp() {
                     onSettings = { screen = Screen.Settings },
                 )
                 Screen.Settings -> SettingsScreen(
-                    address = current.address,
+                    account = current.info,
                     accentSeed = accentSeed,
                     onAccount = { screen = Screen.Account },
                     onPickAccent = { seed -> scope.launch { app.accent.set(seed) } },
@@ -124,7 +125,7 @@ fun PoinconApp() {
                     }
                 }
                 Screen.Account -> AccountScreen(
-                    savedAddress = current.address,
+                    info = current.info,
                     onSave = save,
                     onForget = {
                         scope.launch {

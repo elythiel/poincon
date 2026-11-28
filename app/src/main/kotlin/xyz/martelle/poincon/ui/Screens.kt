@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -44,13 +45,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import xyz.martelle.poincon.R
+import xyz.martelle.poincon.account.AccountInfo
 import xyz.martelle.poincon.account.MailAccount
 import xyz.martelle.poincon.sync.SyncStatus
 import xyz.martelle.poincon.ticket.ExpiredTicket
@@ -281,7 +282,7 @@ fun TicketScreen(ticket: Ticket, onBack: () -> Unit) {
 
 /** What can be set: the mailbox (opens its own screen) and the accent color, picked in place. */
 @Composable
-fun SettingsScreen(address: String, accentSeed: Int?, onAccount: () -> Unit, onPickAccent: (Int?) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(account: AccountInfo, accentSeed: Int?, onAccount: () -> Unit, onPickAccent: (Int?) -> Unit, onBack: () -> Unit) {
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.settings_title)) }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
@@ -297,9 +298,9 @@ fun SettingsScreen(address: String, accentSeed: Int?, onAccount: () -> Unit, onP
             ) {
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(address, style = MaterialTheme.typography.titleMedium)
+                        Text(account.address.orEmpty(), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            stringResource(R.string.account_connected_detail),
+                            serverLine(account),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -318,18 +319,21 @@ fun SettingsScreen(address: String, accentSeed: Int?, onAccount: () -> Unit, onP
     }
 }
 
+/** The form's output: a null [password] keeps the stored one, a null [username] logs in with the address. */
+class AccountInput(val address: String, val host: String, val port: Int, val username: String?, val password: String?)
+
 /**
  * The mailbox. With an account saved, a summary first: the form only opens to change it, so
  * looking at the account never feels like being signed out. Forgetting it asks first.
  */
 @Composable
 fun AccountScreen(
-    savedAddress: String?,
-    onSave: (MailAccount) -> Unit,
+    info: AccountInfo,
+    onSave: (AccountInput) -> Unit,
     onForget: () -> Unit,
     onBack: (() -> Unit)?,
 ) {
-    var editing by rememberSaveable { mutableStateOf(savedAddress == null) }
+    var editing by rememberSaveable { mutableStateOf(!info.isComplete) }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -341,10 +345,10 @@ fun AccountScreen(
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (savedAddress != null && !editing) {
+            if (info.isComplete && !editing) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                     shape = MaterialTheme.shapes.extraLarge,
@@ -352,7 +356,8 @@ fun AccountScreen(
                 ) {
                     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.account_connected_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        Text(savedAddress, style = MaterialTheme.typography.titleLarge)
+                        Text(info.address.orEmpty(), style = MaterialTheme.typography.titleLarge)
+                        Text(serverLine(info), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(stringResource(R.string.account_connected_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -363,7 +368,7 @@ fun AccountScreen(
                     Text(stringResource(R.string.account_forget), color = MaterialTheme.colorScheme.error)
                 }
             } else {
-                AccountForm(initialAddress = savedAddress.orEmpty(), onSave = onSave)
+                AccountForm(info, onSave)
             }
         }
     }
@@ -385,15 +390,31 @@ fun AccountScreen(
     }
 }
 
-/** The address and password. The password field starts empty and is never put in saved state. */
+/** « imap.example.org:993 », with the login when it is not the address. */
 @Composable
-private fun AccountForm(initialAddress: String, onSave: (MailAccount) -> Unit) {
-    var address by rememberSaveable { mutableStateOf(initialAddress) }
+fun serverLine(info: AccountInfo): String {
+    val server = "${info.host.orEmpty()}:${info.port}"
+    val login = info.username ?: return server
+    return stringResource(R.string.account_server_with_login, server, login)
+}
+
+/**
+ * The mailbox settings. The password field starts empty and is never put in saved state; left
+ * empty while a password is stored, the stored one is kept.
+ */
+@Composable
+private fun AccountForm(info: AccountInfo, onSave: (AccountInput) -> Unit) {
+    var address by rememberSaveable { mutableStateOf(info.address.orEmpty()) }
+    var host by rememberSaveable { mutableStateOf(info.host.orEmpty()) }
+    var port by rememberSaveable { mutableStateOf(info.port.toString()) }
+    var username by rememberSaveable { mutableStateOf(info.username.orEmpty()) }
     var password by remember { mutableStateOf("") }
     var showErrors by rememberSaveable { mutableStateOf(false) }
     val addressValid = MailAccount.isPlausibleAddress(address)
-    val normalizedPassword = MailAccount.normalizePassword(password)
-    val uriHandler = LocalUriHandler.current
+    val hostValid = MailAccount.isPlausibleHost(host)
+    val parsedPort = MailAccount.parsePort(port)
+    val newPassword = MailAccount.normalizePassword(password)
+    val passwordValid = newPassword != null || info.hasPassword
 
     Text(stringResource(R.string.account_intro), style = MaterialTheme.typography.bodyMedium)
     OutlinedTextField(
@@ -406,24 +427,59 @@ private fun AccountForm(initialAddress: String, onSave: (MailAccount) -> Unit) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = host,
+            onValueChange = { host = it },
+            label = { Text(stringResource(R.string.account_host)) },
+            placeholder = { Text(stringResource(R.string.account_host_hint)) },
+            singleLine = true,
+            isError = showErrors && !hostValid,
+            supportingText = { if (showErrors && !hostValid) Text(stringResource(R.string.account_invalid_host)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedTextField(
+            value = port,
+            onValueChange = { port = it.filter(Char::isDigit).take(5) },
+            label = { Text(stringResource(R.string.account_port)) },
+            singleLine = true,
+            isError = showErrors && parsedPort == null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.width(96.dp),
+        )
+    }
+    OutlinedTextField(
+        value = username,
+        onValueChange = { username = it },
+        label = { Text(stringResource(R.string.account_username)) },
+        placeholder = { Text(address.ifBlank { stringResource(R.string.account_address) }) },
+        supportingText = { Text(stringResource(R.string.account_username_hint)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth(),
+    )
     OutlinedTextField(
         value = password,
         onValueChange = { password = it },
         label = { Text(stringResource(R.string.account_password)) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
-        isError = showErrors && normalizedPassword == null,
-        supportingText = { if (showErrors && normalizedPassword == null) Text(stringResource(R.string.account_invalid_password)) },
+        isError = showErrors && !passwordValid,
+        supportingText = {
+            when {
+                showErrors && !passwordValid -> Text(stringResource(R.string.account_invalid_password))
+                info.hasPassword -> Text(stringResource(R.string.account_password_keep))
+                else -> Text(stringResource(R.string.account_password_hint))
+            }
+        },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
-    TextButton(onClick = { uriHandler.openUri(PROVIDER_URL) }) {
-        Text(stringResource(R.string.account_create_password))
-    }
     Button(
         onClick = {
-            if (addressValid && normalizedPassword != null) {
-                onSave(MailAccount(address.trim(), normalizedPassword))
+            if (addressValid && hostValid && parsedPort != null && passwordValid) {
+                onSave(AccountInput(address.trim(), host.trim(), parsedPort, username.trim().ifEmpty { null }, newPassword))
             } else {
                 showErrors = true
             }
@@ -440,5 +496,3 @@ private fun BackButton(onBack: () -> Unit) {
         Icon(painterResource(R.drawable.ic_back), stringResource(R.string.action_back))
     }
 }
-
-private const val PROVIDER_URL = "https://example.com"

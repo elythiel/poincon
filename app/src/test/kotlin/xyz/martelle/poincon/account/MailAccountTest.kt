@@ -22,7 +22,24 @@ class MailAccountTest {
     }
 
     @Test
+    fun `host is a bare name, not a URL`() {
+        assertTrue(MailAccount.isPlausibleHost(" imap.example.org "))
+        assertFalse(MailAccount.isPlausibleHost(""))
+        assertFalse(MailAccount.isPlausibleHost("imaps://imap.example.org"))
+        assertFalse(MailAccount.isPlausibleHost("imap example.org"))
+    }
+
+    @Test
+    fun `port is between 1 and 65535`() {
+        assertEquals(993, MailAccount.parsePort(" 993 "))
+        assertNull(MailAccount.parsePort("0"))
+        assertNull(MailAccount.parsePort("70000"))
+        assertNull(MailAccount.parsePort(""))
+    }
+
+    @Test
     fun `toString hides the password`() {
-        assertFalse("s3cret-pass" in MailAccount("someone@example.org", "s3cret-pass").toString())
+        val account = MailAccount("someone@example.org", "imap.example.org", 993, "someone@example.org", "s3cret-pass")
+        assertFalse("s3cret-pass" in account.toString())
     }
 }

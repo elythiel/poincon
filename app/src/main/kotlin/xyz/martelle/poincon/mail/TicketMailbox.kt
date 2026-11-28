@@ -18,12 +18,13 @@ import java.util.Properties
 class TicketMail(val id: String, val receivedAt: Instant, val body: String)
 
 /**
- * Reads the subscription mails over IMAP, read-only: each folder is opened with EXAMINE, so
+ * Reads the subscription mails over IMAP (TLS), read-only: each folder is opened with EXAMINE, so
  * nothing in the mailbox can change (no flag, no move, no deletion), whatever this code does.
  *
- * The mails may land in the inbox, a sorting folder or spam:
- * every folder is searched, except sent mail, drafts and trash. The search runs on the server;
- * only the subscription mails are fetched.
+ * A server with an « All Mail » folder (RFC 6154 \All, as Gmail has) is searched there only.
+ * Otherwise the mails may sit in the inbox, a sorting folder or spam: every folder is searched,
+ * except sent mail, drafts and trash. The search runs on the server; only the matching mails are
+ * fetched.
  */
 class TicketMailbox {
 
@@ -31,11 +32,10 @@ class TicketMailbox {
     suspend fun fetchNew(account: MailAccount, isKnown: (String) -> Boolean): List<TicketMail> =
         withContext(Dispatchers.IO) {
             Session.getInstance(sessionProperties()).getStore("imaps").use { store ->
-                store.connect(HOST, account.address, account.password)
+                store.connect(account.host, account.port, account.username, account.password)
                 val seen = mutableSetOf<String>()
-                store.defaultFolder.list("*")
-                    .filterIsInstance<IMAPFolder>()
-                    .filter(::isSearched)
+                val folders = store.defaultFolder.list("*").filterIsInstance<IMAPFolder>()
+                (folders.filter { ALL_MAIL in it.attributes }.ifEmpty { folders.filter(::isSearched) })
                     .flatMap { folder -> fetchFrom(folder) { id -> !seen.add(id) || isKnown(id) } }
             }
         }
@@ -64,7 +64,6 @@ class TicketMailbox {
     }
 
     private fun sessionProperties() = Properties().apply {
-        put("mail.imaps.port", "993")
         // Certificate and host name checked: an intercepted connection fails instead of leaking the password.
         put("mail.imaps.ssl.checkserveridentity", "true")
         put("mail.imaps.connectiontimeout", TIMEOUT_MILLIS)
@@ -75,7 +74,7 @@ class TicketMailbox {
     companion object {
         /** The current sender, and the one used until mid-2026. */
         val SENDERS = listOf("no-reply@abonnement-regional.sncf", "noreply@abonnement-regional.sncf")
-        private const val HOST = "mail.example.com"
+        private const val ALL_MAIL = "\\All"
         private const val TIMEOUT_MILLIS = "30000"
 
         /** RFC 6154 special-use folders the subscription mails never sit in, and folders with no mail. */
