@@ -1,12 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- « Ticket », after Clapet's « Vitrail »: a punched ticket tilted on the night blue, two panes of
+     glass (teal body, mint stub) split by the perforation, the punch hole white, the leading in the
+     background's color. Inside the 66 dp safe circle of the 108 dp canvas. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Ticket body, notched at mid-height on both sides; the hole is cut with even-odd filling. -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M34,38 h40 a4,4 0 0 1 4,4 v7 a5,5 0 0 0 0,10 v7 a4,4 0 0 1 -4,4 h-40 a4,4 0 0 1 -4,-4 v-7 a5,5 0 0 0 0,-10 v-7 a4,4 0 0 1 4,-4 z M62,54 m-5,0 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-14">
+        <group>
+            <clip-path android:pathData="M31.5,39 H59 A4,4 0 0,0 67,39 H76.5 A4.5,4.5 0 0,1 81,43.5 V64.5 A4.5,4.5 0 0,1 76.5,69 H67 A4,4 0 0,0 59,69 H31.5 A4.5,4.5 0 0,1 27,64.5 V43.5 A4.5,4.5 0 0,1 31.5,39 Z" />
+            <path android:fillColor="#FF6FC9CC" android:pathData="M0,0 H63 V108 H0 Z" />
+            <path android:fillColor="#FFB4ECD8" android:pathData="M63,0 H108 V108 H63 Z" />
+        </group>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M67.8,54 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0 Z" />
+        <!-- Leading, the background's color. -->
+        <path android:strokeColor="#FF1C2333" android:strokeWidth="2.2" android:strokeLineJoin="round" android:pathData="M31.5,39 H59 A4,4 0 0,0 67,39 H76.5 A4.5,4.5 0 0,1 81,43.5 V64.5 A4.5,4.5 0 0,1 76.5,69 H67 A4,4 0 0,0 59,69 H31.5 A4.5,4.5 0 0,1 27,64.5 V43.5 A4.5,4.5 0 0,1 31.5,39 Z" />
+        <path android:strokeColor="#FF1C2333" android:strokeWidth="2.2" android:pathData="M63,43 V65" />
+        <path android:strokeColor="#FF1C2333" android:strokeWidth="1.8" android:pathData="M67.8,54 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0 Z" />
+    </group>
 </vector>
