@@ -61,6 +61,7 @@ class SyncStatusStore(context: Context) {
         null -> null to null
         SyncProblem.Auth -> "auth" to null
         SyncProblem.Network -> "network" to null
+        is SyncProblem.FolderMissing -> "folder_missing" to problem.folder
         is SyncProblem.Download -> "download" to problem.reason
         SyncProblem.Unknown -> "unknown" to null
     }
@@ -69,6 +70,7 @@ class SyncStatusStore(context: Context) {
         null -> null
         "auth" -> SyncProblem.Auth
         "network" -> SyncProblem.Network
+        "folder_missing" -> SyncProblem.FolderMissing(detail.orEmpty())
         "download" -> SyncProblem.Download(detail.orEmpty())
         else -> SyncProblem.Unknown
     }

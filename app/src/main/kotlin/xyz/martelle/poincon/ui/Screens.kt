@@ -21,6 +21,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.RadioButton
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -377,9 +385,12 @@ fun AccountScreen(
     onSave: (AccountInput) -> Unit,
     onForget: () -> Unit,
     onBack: (() -> Unit)?,
+    onLoadFolders: suspend () -> List<String> = { emptyList() },
+    onPickFolder: (String?) -> Unit = {},
 ) {
     var editing by rememberSaveable { mutableStateOf(!info.isComplete) }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
+    var choosingFolder by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -406,6 +417,23 @@ fun AccountScreen(
                         Text(stringResource(R.string.account_connected_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                Card(
+                    onClick = { choosingFolder = true },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.folder_title), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                info.folder ?: stringResource(R.string.folder_all),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(stringResource(R.string.folder_choose), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
                 OutlinedButton(onClick = { editing = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.account_edit))
                 }
@@ -416,6 +444,15 @@ fun AccountScreen(
                 AccountForm(info, onSave)
             }
         }
+    }
+
+    if (choosingFolder) {
+        FolderDialog(
+            current = info.folder,
+            load = onLoadFolders,
+            onPick = { folder -> choosingFolder = false; onPickFolder(folder) },
+            onDismiss = { choosingFolder = false },
+        )
     }
 
     if (confirmForget) {
@@ -432,6 +469,53 @@ fun AccountScreen(
                 TextButton(onClick = { confirmForget = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
+    }
+}
+
+private sealed interface FolderList {
+    data object Loading : FolderList
+    class Loaded(val folders: List<String>) : FolderList
+    data object Failed : FolderList
+}
+
+/** The mailbox's folders, listed from the server; « all folders » first. Picking one closes the dialog. */
+@Composable
+private fun FolderDialog(current: String?, load: suspend () -> List<String>, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
+    val list by produceState<FolderList>(FolderList.Loading) {
+        value = try {
+            FolderList.Loaded(load())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            FolderList.Failed
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.folder_dialog_title)) },
+        text = {
+            when (val folders = list) {
+                FolderList.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                FolderList.Failed -> Text(stringResource(R.string.folder_load_failed))
+                is FolderList.Loaded -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    item { FolderRow(stringResource(R.string.folder_all), selected = current == null) { onPick(null) } }
+                    items(folders.folders) { folder -> FolderRow(folder, selected = folder == current) { onPick(folder) } }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun FolderRow(name: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 8.dp))
     }
 }
 

@@ -5,6 +5,11 @@
     <!-- Account -->
     <string name="account_title">Boîte mail</string>
     <string name="settings_title">Réglages</string>
+    <string name="folder_title">Dossier</string>
+    <string name="folder_all">Tous les dossiers</string>
+    <string name="folder_choose">Choisir</string>
+    <string name="folder_dialog_title">Dossier à surveiller</string>
+    <string name="folder_load_failed">Impossible de lister les dossiers : vérifie la connexion et les identifiants.</string>
     <string name="action_settings">Réglages</string>
     <string name="account_intro">Poinçon lit, en lecture seule, les mails d\'abonnement-regional.sncf. Renseigne la boîte qui les reçoit. Si ton fournisseur le propose, crée un mot de passe dédié à l\'app (mot de passe d\'application ou d\'appareil).</string>
     <string name="account_address">Adresse e-mail</string>
@@ -65,6 +70,7 @@
     <string name="status_error">Échec le %1$s : %2$s</string>
     <string name="status_overdue">aucun nouveau justificatif depuis plus de 35 jours</string>
     <string name="error_auth">Le serveur refuse l\'identifiant ou le mot de passe</string>
+    <string name="error_folder_missing">le dossier « %1$s » n\'existe plus, choisis-en un autre</string>
     <string name="error_network">Pas de connexion à la boîte mail</string>
     <string name="error_download">Téléchargement impossible (%1$s)</string>
     <string name="error_unknown">Erreur inattendue</string>

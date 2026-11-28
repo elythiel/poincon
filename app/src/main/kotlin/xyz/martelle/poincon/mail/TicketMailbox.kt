@@ -2,6 +2,7 @@ package xyz.martelle.poincon.mail
 
 import jakarta.mail.FetchProfile
 import jakarta.mail.Folder
+import jakarta.mail.MessagingException
 import jakarta.mail.Session
 import jakarta.mail.UIDFolder
 import jakarta.mail.internet.MimeMessage
@@ -17,11 +18,15 @@ import java.util.Properties
 /** A mail from the SNCF subscription service, reduced to what the ticket needs. */
 class TicketMail(val id: String, val receivedAt: Instant, val body: String)
 
+/** The folder chosen in the settings is gone from the server: renamed or deleted. */
+class FolderMissingException(folder: String) : MessagingException("No folder $folder")
+
 /**
  * Reads the subscription mails over IMAP (TLS), read-only: each folder is opened with EXAMINE, so
  * nothing in the mailbox can change (no flag, no move, no deletion), whatever this code does.
  *
- * A server with an « All Mail » folder (RFC 6154 \All, as Gmail has) is searched there only.
+ * With a folder chosen in the settings, only that one is searched. Otherwise, a server with an
+ * « All Mail » folder (RFC 6154 \All, as Gmail has) is searched there only.
  * Otherwise the mails may sit in the inbox, a sorting folder or spam: every folder is searched,
  * except sent mail, drafts and trash. The search runs on the server; only the matching mails are
  * fetched.
@@ -31,14 +36,32 @@ class TicketMailbox {
     /** Mails from one of the [SENDERS] whose id [isKnown] rejects, bodies included, each mail once. */
     suspend fun fetchNew(account: MailAccount, isKnown: (String) -> Boolean): List<TicketMail> =
         withContext(Dispatchers.IO) {
-            Session.getInstance(sessionProperties()).getStore("imaps").use { store ->
-                store.connect(account.host, account.port, account.username, account.password)
+            connect(account).use { store ->
                 val seen = mutableSetOf<String>()
                 val folders = store.defaultFolder.list("*").filterIsInstance<IMAPFolder>()
-                (folders.filter { ALL_MAIL in it.attributes }.ifEmpty { folders.filter(::isSearched) })
+                val searched = when (val chosen = account.folder) {
+                    null -> folders.filter { ALL_MAIL in it.attributes }.ifEmpty { folders.filter(::isSearched) }
+                    else -> listOf(folders.firstOrNull { it.fullName == chosen } ?: throw FolderMissingException(chosen))
+                }
+                searched
                     .flatMap { folder -> fetchFrom(folder) { id -> !seen.add(id) || isKnown(id) } }
             }
         }
+
+    /** The folders that can hold mail, by IMAP full name, for the settings' folder picker. */
+    suspend fun listFolders(account: MailAccount): List<String> = withContext(Dispatchers.IO) {
+        connect(account).use { store ->
+            store.defaultFolder.list("*")
+                .filterIsInstance<IMAPFolder>()
+                .filter { it.type and Folder.HOLDS_MESSAGES != 0 && it.attributes.none { attribute -> attribute in NO_MAIL_ATTRIBUTES } }
+                .map { it.fullName }
+                .sortedWith(compareBy<String> { !it.equals("INBOX", ignoreCase = true) }.thenBy(String.CASE_INSENSITIVE_ORDER) { it })
+        }
+    }
+
+    private fun connect(account: MailAccount) = Session.getInstance(sessionProperties()).getStore("imaps").apply {
+        connect(account.host, account.port, account.username, account.password)
+    }
 
     private fun isSearched(folder: IMAPFolder): Boolean =
         folder.type and Folder.HOLDS_MESSAGES != 0 && folder.attributes.none { it in SKIPPED_ATTRIBUTES }
@@ -78,6 +101,7 @@ class TicketMailbox {
         private const val TIMEOUT_MILLIS = "30000"
 
         /** RFC 6154 special-use folders the subscription mails never sit in, and folders with no mail. */
-        private val SKIPPED_ATTRIBUTES = setOf("\\Sent", "\\Drafts", "\\Trash", "\\Noselect", "\\NonExistent")
+        private val NO_MAIL_ATTRIBUTES = setOf("\\Noselect", "\\NonExistent")
+        private val SKIPPED_ATTRIBUTES = NO_MAIL_ATTRIBUTES + setOf("\\Sent", "\\Drafts", "\\Trash")
     }
 }

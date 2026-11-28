@@ -22,7 +22,8 @@ class PoinconApplication : Application() {
     val tickets: TicketStore by lazy { TicketStore(this) }
     val syncStatus: SyncStatusStore by lazy { SyncStatusStore(this) }
     val accent: AccentStore by lazy { AccentStore(this) }
-    val ticketSync: TicketSync by lazy { TicketSync(accounts, TicketMailbox(), TicketDownloader(), tickets) }
+    val mailbox: TicketMailbox by lazy { TicketMailbox() }
+    val ticketSync: TicketSync by lazy { TicketSync(accounts, mailbox, TicketDownloader(), tickets) }
 
     /** Work that must outlive any screen. Lives as long as the process. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

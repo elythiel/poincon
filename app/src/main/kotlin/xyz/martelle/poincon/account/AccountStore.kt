@@ -22,6 +22,7 @@ data class AccountInfo(
     val port: Int,
     val username: String?,
     val hasPassword: Boolean,
+    val folder: String?,
 ) {
     val isComplete: Boolean get() = address != null && host != null && hasPassword
 }
@@ -41,6 +42,7 @@ class AccountStore(context: Context) {
                 port = prefs[Keys.port] ?: MailAccount.DEFAULT_PORT,
                 username = prefs[Keys.username],
                 hasPassword = prefs[Keys.password] != null,
+                folder = prefs[Keys.folder],
             )
         }
         .distinctUntilChanged()
@@ -58,6 +60,7 @@ class AccountStore(context: Context) {
             port = prefs[Keys.port] ?: MailAccount.DEFAULT_PORT,
             username = prefs[Keys.username] ?: address,
             password = password.decodeToString(),
+            folder = prefs[Keys.folder],
         )
     }
 
@@ -76,6 +79,11 @@ class AccountStore(context: Context) {
         }
     }
 
+    /** Null searches every folder. */
+    suspend fun setFolder(folder: String?) {
+        dataStore.edit { if (folder == null) it.remove(Keys.folder) else it[Keys.folder] = folder }
+    }
+
     suspend fun forget() {
         dataStore.edit { it.clear() }
         cipher.deleteKey()
@@ -91,6 +99,7 @@ class AccountStore(context: Context) {
         val username = stringPreferencesKey("username")
         val iv = stringPreferencesKey("password_iv")
         val password = stringPreferencesKey("password_ciphertext")
+        val folder = stringPreferencesKey("folder")
     }
 
     private companion object {

@@ -3,7 +3,8 @@ package xyz.martelle.poincon.account
 /**
  * An IMAP mailbox: the address the SNCF mails reach, the server, and the password (preferably one
  * dedicated to this app, an app or device password, when the provider offers it). The login is
- * the address unless the provider wants another one. [toString] never prints the password.
+ * the address unless the provider wants another one. [folder]: the only folder searched (its IMAP
+ * full name), or null to search them all. [toString] never prints the password.
  */
 class MailAccount(
     val address: String,
@@ -11,6 +12,7 @@ class MailAccount(
     val port: Int,
     val username: String,
     val password: String,
+    val folder: String? = null,
 ) {
     override fun toString(): String = "MailAccount($address, $username@$host:$port, password=***)"
 

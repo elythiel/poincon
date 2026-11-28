@@ -64,6 +64,7 @@ fun statusText(status: SyncStatus, fetching: Boolean, latest: LocalDate?): Strin
 private fun problemText(problem: SyncProblem): String = when (problem) {
     SyncProblem.Auth -> stringResource(R.string.error_auth)
     SyncProblem.Network -> stringResource(R.string.error_network)
+    is SyncProblem.FolderMissing -> stringResource(R.string.error_folder_missing, problem.folder)
     is SyncProblem.Download -> stringResource(R.string.error_download, problem.reason)
     SyncProblem.Unknown -> stringResource(R.string.error_unknown)
 }

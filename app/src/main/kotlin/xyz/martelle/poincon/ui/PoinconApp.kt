@@ -156,6 +156,13 @@ fun PoinconApp() {
                 }
                 Screen.Account -> AccountScreen(
                     info = current.info,
+                    onLoadFolders = { app.mailbox.listFolders(checkNotNull(app.accounts.load())) },
+                    onPickFolder = { folder ->
+                        scope.launch {
+                            app.accounts.setFolder(folder)
+                            SyncScheduler.fetchNow(context)
+                        }
+                    },
                     onSave = save,
                     onForget = {
                         scope.launch {

@@ -5,6 +5,7 @@ import jakarta.mail.MessagingException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import xyz.martelle.poincon.account.AccountStore
+import xyz.martelle.poincon.mail.FolderMissingException
 import xyz.martelle.poincon.mail.TicketMail
 import xyz.martelle.poincon.mail.TicketMailbox
 import xyz.martelle.poincon.ticket.Download
@@ -21,6 +22,7 @@ import java.time.ZoneId
 sealed interface SyncProblem {
     data object Auth : SyncProblem
     data object Network : SyncProblem
+    data class FolderMissing(val folder: String) : SyncProblem
     data class Download(val reason: String) : SyncProblem
     data object Unknown : SyncProblem
 }
@@ -45,6 +47,8 @@ class TicketSync(
             mailbox.fetchNew(account, store::isDone)
         } catch (e: AuthenticationFailedException) {
             return SyncReport(emptyList(), SyncProblem.Auth)
+        } catch (e: FolderMissingException) {
+            return SyncReport(emptyList(), SyncProblem.FolderMissing(account.folder.orEmpty()))
         } catch (e: MessagingException) {
             val problem = if (e.causes().any { it is IOException }) SyncProblem.Network else SyncProblem.Unknown
             return SyncReport(emptyList(), problem)
