@@ -18,7 +18,13 @@ captures/
 # Signing secrets: never commit release keys
 *.jks
 *.keystore
+*.p12
+*.pfx
 keystore.properties
+
+# Built packages: published as release assets, never committed
+*.apk
+*.aab
 
 # Logs
 *.log
