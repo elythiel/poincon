@@ -3,6 +3,7 @@ package xyz.martelle.poincon.ticket
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import com.google.zxing.BinaryBitmap
@@ -47,13 +48,21 @@ object TicketPdf {
         val cache = File(file.path + ".code")
         val code = if (cache.exists()) CodeBounds.decode(cache.readText()) else locateCode(page).also { cache.writeText(CodeBounds.encode(it)) }
         code ?: return@withFirstPage null
-        // A quiet zone around the code, as scanners expect.
-        val side = code.side * (1 + 2 * MARGIN)
-        val originX = code.centerX - side / 2
-        val originY = code.centerY - side / 2
+        // Only the code is drawn, clipped to its bounds: whatever sits next to it on the page stays
+        // out. The quiet zone scanners expect is blank bitmap around it, not page content.
+        val inner = code.grownBy(BOUNDS_TOLERANCE)
+        val side = inner.side * (1 + 2 * QUIET_ZONE)
+        val originX = inner.centerX - side / 2
+        val originY = inner.centerY - side / 2
         val zoom = sizePx / side
+        val clip = Rect(
+            ((inner.left - originX) * zoom).toInt(),
+            ((inner.top - originY) * zoom).toInt(),
+            ((inner.right - originX) * zoom).toInt(),
+            ((inner.bottom - originY) * zoom).toInt(),
+        )
         whiteBitmap(sizePx, sizePx).also {
-            page.render(it, null, Matrix().apply { postTranslate(-originX, -originY); postScale(zoom, zoom) }, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            page.render(it, clip, Matrix().apply { postTranslate(-originX, -originY); postScale(zoom, zoom) }, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
         }
     }
 
@@ -115,7 +124,9 @@ object TicketPdf {
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
 
     private const val SCAN_WIDTH_PX = 1600
-    private const val MARGIN = 0.08f
+    /** The detected corners can fall a hair inside the code's edge modules: never clip those. */
+    private const val BOUNDS_TOLERANCE = 0.02f
+    private const val QUIET_ZONE = 0.08f
     private const val QR_FINDER_INSET = 0.15f
     private val WINDOW_FRACTIONS = listOf(0.48f, 0.32f)
     private val QR_HINTS = mapOf(DecodeHintType.TRY_HARDER to true)
