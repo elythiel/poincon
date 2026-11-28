@@ -4,10 +4,24 @@ import android.graphics.Bitmap
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +48,10 @@ private sealed interface Rendering<out T> {
     data object Failed : Rendering<Nothing>
 }
 
+private const val RENDER_SCALE = 2
+private const val MAX_ZOOM = 5f
+private const val DOUBLE_TAP_ZOOM = 2.5f
+
 /** Renders off the main thread, keyed by the file and the width in pixels. */
 @Composable
 private fun <T> rememberRendering(file: File, widthPx: Int, render: (File, Int) -> T): Rendering<T> {
@@ -51,16 +69,80 @@ private fun <T> rememberRendering(file: File, widthPx: Int, render: (File, Int) 
     return rendering
 }
 
-/** The PDF drawn in-app, page under page at the screen's width: no viewer app, works offline. */
+/**
+ * The PDF drawn in-app, no viewer app, works offline: the whole page fits at first, then pinch to
+ * zoom, drag to move, double tap to zoom in or back out. Rendered at twice the screen's width, so
+ * it stays sharp while zoomed.
+ */
 @Composable
 fun TicketPages(file: File, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier) {
-        when (val rendering = rememberRendering(file, constraints.maxWidth, TicketPdf::renderPages)) {
+        when (val rendering = rememberRendering(file, constraints.maxWidth * RENDER_SCALE, TicketPdf::renderPages)) {
             Rendering.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             Rendering.Failed -> Text(stringResource(R.string.ticket_unreadable), Modifier.align(Alignment.Center))
-            is Rendering.Done -> LazyColumn {
-                items(rendering.value) { page -> PageImage(page) }
+            is Rendering.Done -> Zoomable(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                    rendering.value.forEach { page ->
+                        Image(
+                            page.asImageBitmap(),
+                            contentDescription = null,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
+                }
             }
+        }
+    }
+}
+
+/**
+ * Pinch and double-tap zoom over [content], laid out at the box's size. The point under the
+ * fingers stays under them, and the content never leaves the box.
+ */
+@Composable
+private fun Zoomable(modifier: Modifier, content: @Composable () -> Unit) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+
+    fun clamp(candidate: Offset, atScale: Float): Offset {
+        val maxX = (atScale - 1) * size.width / 2
+        val maxY = (atScale - 1) * size.height / 2
+        return Offset(candidate.x.coerceIn(-maxX, maxX), candidate.y.coerceIn(-maxY, maxY))
+    }
+
+    /** Scales to [target] keeping [focus] (a point in the box) still on screen. */
+    fun zoomTo(target: Float, focus: Offset, pan: Offset = Offset.Zero) {
+        val newScale = target.coerceIn(1f, MAX_ZOOM)
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val fromCenter = focus - center
+        offset = clamp(fromCenter - (fromCenter - offset) * (newScale / scale) + pan, newScale)
+        scale = newScale
+    }
+
+    Box(
+        modifier
+            .clipToBounds()
+            .onSizeChanged { size = it }
+            .pointerInput(Unit) {
+                detectTapGestures(onDoubleTap = { tap -> if (scale > 1f) zoomTo(1f, tap) else zoomTo(DOUBLE_TAP_ZOOM, tap) })
+            }
+            .pointerInput(Unit) {
+                detectTransformGestures { centroid, pan, zoom, _ -> zoomTo(scale * zoom, centroid, pan) }
+            },
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offset.x
+                    translationY = offset.y
+                },
+        ) {
+            content()
         }
     }
 }
