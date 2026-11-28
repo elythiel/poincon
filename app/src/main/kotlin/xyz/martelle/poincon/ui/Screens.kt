@@ -13,6 +13,8 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import xyz.martelle.poincon.R
 import xyz.martelle.poincon.account.AccountInfo
 import xyz.martelle.poincon.account.MailAccount
@@ -301,15 +304,19 @@ fun TicketScreen(ticket: Ticket, onBack: () -> Unit) {
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp)) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White, contentColor = Color.Black),
-                shape = MaterialTheme.shapes.extraLarge,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) {
-                if (showPdf) {
-                    TicketPages(ticket.file, Modifier.fillMaxSize())
-                } else {
-                    TicketCode(ticket.file, onMissing = { showPdf = true }, modifier = Modifier.fillMaxSize().padding(8.dp))
+            // The PDF takes all the height; the code alone sits on a square card, centered, as large
+            // as the screen allows (the width on the main screen, the height on the cover screen).
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color.White, contentColor = Color.Black),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    modifier = if (showPdf) Modifier.fillMaxSize() else Modifier.size(min(maxWidth, maxHeight)),
+                ) {
+                    if (showPdf) {
+                        TicketPages(ticket.file, Modifier.fillMaxSize())
+                    } else {
+                        TicketCode(ticket.file, onMissing = { showPdf = true }, modifier = Modifier.fillMaxSize().padding(8.dp))
+                    }
                 }
             }
             FilledTonalButton(onClick = { showPdf = !showPdf }, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
